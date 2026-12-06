@@ -1,0 +1,71 @@
+.PHONY: env data lint format test experiment setup train inference api mlflow notebook \
+        compose-build compose-up compose-experiment compose-setup compose-optuna compose-train compose-down compose-monitoring compose-full
+
+env:
+	uv sync --extra dev
+
+data:
+	uv run python -m src.data.make_dataset
+
+experiment:
+	uv run python -m src.experimentation.run_experiment
+
+train:
+	uv run python run_train.py
+
+setup:
+	uv run python run_setup.py
+
+lint:
+	uv run ruff check .
+
+format:
+	uv run ruff check . --fix
+	uv run black .
+
+test:
+	uv run pytest tests/ -v
+
+inference:
+	uv run python run_inference.py
+
+api:
+	uv run uvicorn src.api.main:app --reload --host localhost --port 8000
+
+notebook:
+	uv run jupyter lab
+
+mlflow:
+	uv run mlflow server --host localhost --port 5000 --backend-store-uri sqlite:///mlflow.db --allowed-hosts "localhost,localhost:5000"
+
+# --- Docker Compose ---
+compose-build:
+	docker compose build
+
+compose-experiment:
+	docker compose up -d mlflow
+	docker compose run --rm experiment
+
+compose-setup:
+	docker compose up -d mlflow
+	docker compose run --rm setup
+
+compose-optuna:
+	docker compose up -d mlflow
+	docker compose run --rm optuna
+
+compose-train:
+	docker compose up -d mlflow
+	docker compose run --rm train
+
+compose-up:
+	docker compose up -d mlflow api
+
+compose-down:
+	docker compose down
+
+compose-monitoring:
+	docker compose up -d prometheus grafana
+
+compose-full:
+	docker compose up -d mlflow api prometheus grafana

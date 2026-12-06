@@ -8,18 +8,23 @@ each phase. Update the checkboxes as work progresses.
 | #  | Phase                              | Status | Main deliverable                                  |
 |----|------------------------------------|--------|---------------------------------------------------|
 | 1  | ML Canvas                          | ✅     | `docs/ml_canvas.html`, `docs/ml_canvas.json`      |
-| 2  | Data Discovery                     | 🟡     | `docs/data_discovery.md`                          |
-| 3  | Data Contract                      | ⬜     | `contracts/telco_customer.yaml` + validation code |
-| 4  | Data Pipeline                      | 🟡     | `src/telco_churn/data/`                           |
-| 5  | EDA                                | ✅     | `notebooks/01_exploratory_data_analysis.ipynb`    |
-| 6  | Feature Engineering                | 🟡     | `src/telco_churn/features/`                       |
-| 7  | Experimentation                    | ⬜     | `notebooks/02_*`, MLflow experiments              |
-| 8  | Model Selection                    | ⬜     | `docs/model_card.md`                              |
-| 9  | CI/CD                              | ⬜     | `.github/workflows/`                              |
-| 10 | Model Registry                     | ⬜     | MLflow Model Registry                             |
-| 11 | Deploy                             | ⬜     | FastAPI service + Docker image                    |
-| 12 | Monitoring                         | ⬜     | Metrics/drift reports, alerts                     |
+| 2  | Data Discovery                     | 🟡     | `docs/data_discovery.md`, `docs/EDA.md`           |
+| 3  | Data Contract                      | 🟡     | Pydantic API schema + Pandera test; YAML contract missing |
+| 4  | Data Pipeline                      | 🟡     | `src/data/`                                       |
+| 5  | EDA                                | ✅     | `notebooks/01_exploratory_data_analysis.ipynb`, `docs/EDA.md` |
+| 6  | Feature Engineering                | ✅     | `src/features/`                                   |
+| 7  | Experimentation                    | ✅     | `notebooks/02_experimentation.ipynb`, `src/experimentation/`, MLflow |
+| 8  | Model Selection                    | 🟡     | `notebooks/03_mvp_model.ipynb`, `docs/model_card.md` (leakage check pending) |
+| 9  | CI/CD                              | 🟡     | pre-commit, Dockerfile; `.github/workflows/` missing |
+| 10 | Model Registry                     | 🟡     | MLflow runs + `run_id` in config; no registry aliases |
+| 11 | Deploy                             | 🟡     | FastAPI + Docker Compose; no cloud target         |
+| 12 | Monitoring                         | 🟡     | Prometheus + Grafana + alerts; no data/model drift |
 | 13 | Drift & Retraining                 | ⬜     | Retraining pipeline + trigger rules               |
+
+> **Ported from the Tech Challenge (Dec 2026).** The experimentation, feature engineering,
+> serving and monitoring code from the FIAP POS MLE Tech Challenge (phase 1) was brought into this
+> repository and translated into English. The phases above were re-assessed against that code;
+> see [Issues found](#issues-found-in-the-current-code) for what still needs attention.
 
 ### Target structure
 
@@ -32,13 +37,15 @@ telco-customer-churn/
 ├── models/                   # local artifacts (registry is the source of truth)
 ├── notebooks/                # 01_eda, 02_baselines, 03_mlp, ...
 ├── reports/                  # profiling, evaluation, drift reports
-├── src/telco_churn/
-│   ├── config.py
-│   ├── data/                 # ingest, validate, clean, split
-│   ├── features/             # transformers + sklearn pipeline
-│   ├── models/               # baselines, MLP (PyTorch), train, evaluate
-│   ├── api/                  # FastAPI app
-│   └── monitoring/           # drift + performance checks
+├── monitoring/               # Prometheus + Grafana (phase 12)
+├── src/
+│   ├── data/                 # make_dataset, clean, split
+│   ├── features/             # FeatureEngineerTransformer, GeoTransformer, encoders
+│   ├── experimentation/      # YAML-driven experiments, suites, Optuna, threshold
+│   ├── models/               # MLP (PyTorch), train, production serving, predict
+│   ├── evaluation/           # metrics
+│   ├── api/                  # FastAPI app + Prometheus metrics
+│   └── utils/                # EDA/plots/stats, MLflow/Optuna helpers, logging
 └── tests/
 ```
 
@@ -201,9 +208,10 @@ Suggested in the EDA (section 19), not built yet:
 
 **Goal:** every change is linted, tested and (on main) built and shipped automatically.
 
-- [ ] Fix the `Dockerfile` `CMD` (it has Jupyter flags but no `jupyter` command); split into a dev image and an API image
-- [ ] Rename the package in `pyproject.toml` (`project-eda` → `telco-churn`) and use a `src/` layout
-- [ ] Pre-commit hooks: `ruff`, `black`, `nbstripout`
+- [x] Fix the `Dockerfile` `CMD` (now `entrypoint.sh` with `api`/`jupyter`/`dev`/... modes)
+- [ ] Split into a slim API image and a dev image (the single image installs everything)
+- [x] Rename the package in `pyproject.toml` (`project-eda` → `telco-churn`) and use a `src/` layout
+- [x] Pre-commit hooks: `ruff`, `black`, `isort` (`.pre-commit-config.yaml`; add `nbstripout`)
 - [ ] GitHub Actions — **CI** on every PR: install, lint, `pytest`, data-contract tests
 - [ ] Add a small model check to CI: train on a sample, fail if AUC drops below a floor
 - [ ] GitHub Actions — **CD** on merge to main: build and push the API Docker image, deploy
@@ -281,6 +289,25 @@ Suggested in the EDA (section 19), not built yet:
 
 ## Issues found in the current code
 
+### After the Tech Challenge port
+
+1. **`Churn Score` is a model input in the production candidate.** The Optuna MLP configs
+   (`config/experiments/optuna_mlp.yaml`, `config/best_mlp_params.yaml`) set
+   `drop_churn_score: false`. `Churn Score` is the output of another (IBM) model, and the leakage
+   audit below is not done yet. The jump in PR-AUC from ~0.67 (baselines without it) to ~0.94
+   after adding it is a strong hint. Confirm whether it is available at prediction time; if not,
+   retrain with `drop_churn_score: true` and update the model card.
+2. **API schema vs. model inputs.** The API requires `CLTV` (used only as economic metadata in
+   training) and treats `Churn Score` as optional. If the model needs `Churn Score`, requests
+   without it will fail or be scored incorrectly. Align `config.yaml` `required_columns`, the
+   Pydantic schema and the training features.
+3. **No CI workflow yet.** Tests (118) and lint run locally (`make test`, `make lint`); add
+   GitHub Actions (phase 9). `ruff` with the default rules is clean; the extended rule set still
+   reports style issues inherited from the original code.
+4. **Model-card run IDs** come from the original environment; regenerate them with `make setup`.
+
+### Before the port
+
 Fix these before or during phases 4–8:
 
 1. **Leakage in the selected features** — `df_selected` (EDA §20.5) keeps `churn_reason`, which
@@ -291,10 +318,10 @@ Fix these before or during phases 4–8:
 3. **Undersampling throws data away** — with ~7k rows, prefer class weights / cost-sensitive loss
    (matches the canvas plan) and compare.
 4. **`Churn Score` and `CLTV`** — flagged in the EDA as possible leakage; confirm before use.
-5. **Dockerfile `CMD`** — starts with `--ip=...` but no `jupyter` command, so the container would
-   fail without the `sleep infinity` override in `docker-compose.yml`.
+5. ~~**Dockerfile `CMD`**~~ — fixed: the Dockerfile now uses `entrypoint.sh` with
+   `api`/`train`/`jupyter`/`dev`/... modes.
 6. **Notebook outputs are cleared** — not yet confirmed that it runs end to end.
-7. **No README** — add an overview, setup instructions, and a link to this roadmap.
+7. ~~**No README**~~ — added.
 
 ---
 

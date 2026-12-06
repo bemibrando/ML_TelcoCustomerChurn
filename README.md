@@ -1,0 +1,241 @@
+# Telco Customer Churn
+
+End-to-end machine learning pipeline to predict customer churn at a telecom operator.
+
+The project covers EDA, feature engineering, model experimentation (Logistic Regression, XGBoost
+and a PyTorch MLP tuned with Optuna), experiment tracking with MLflow, an economic (ROI-based)
+threshold choice, a batch inference API with FastAPI, monitoring with Prometheus + Grafana, and
+containerisation with Docker.
+
+- **Project plan and status:** [docs/ROADMAP.md](docs/ROADMAP.md)
+- **Problem framing:** [ML Canvas](docs/ml_canvas.html) · **Model:** [Model Card](docs/model_card.md)
+
+---
+
+## Key findings
+
+From the [EDA](docs/EDA.md):
+
+- The churn rate is **26.5%** (7,043 customers, all in California).
+- Churn concentrates in **new customers on month-to-month contracts with fiber internet**, no
+  protection/support services (`Online Security`, `Tech Support`) and paying by **electronic check**.
+- `Gender` and `Phone Service` carry almost no signal; `City` has signal but 1,129 categories.
+- `Churn Reason` is post-event (leakage). `Churn Score` and `CLTV` need care: `CLTV` is used as
+  business metadata for the economic evaluation, not as a feature.
+
+From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
+[notebook 03](notebooks/03_mvp_model.ipynb)):
+
+- The production candidate is an **MLP tuned with Optuna** (44 selected features, `tanh`,
+  hidden size 54), with a mean CV PR-AUC of 0.94 and ROC-AUC of 0.98.
+- The decision threshold is chosen by **campaign ROI** (cost per contact × retention rate), not
+  fixed at 0.5. The current production threshold is **0.35**.
+- Known limitation: lower recall for customers **with dependents**; see the fairness section of
+  the [model card](docs/model_card.md).
+
+---
+
+## Quick start
+
+> **Prerequisites:** Python 3.11+, [`uv`](https://docs.astral.sh/uv/), `make` (Windows: `choco
+> install make` or Git Bash, or use `python tasks.py <target>`), and Docker Desktop for the
+> container stack.
+
+1. Put the raw data in `data/raw/Telco_customer_churn.xlsx`
+   (Kaggle: [`yeanzc/telco-customer-churn-ibm-dataset`](https://www.kaggle.com/datasets/yeanzc/telco-customer-churn-ibm-dataset)).
+2. Create the environment and build the clean dataset:
+
+   ```bash
+   make env    # uv sync --extra dev
+   make data   # data/raw -> data/interim/telecom_clean.csv
+   ```
+
+3. Run the experiments, tuning and production-model materialization:
+
+   ```bash
+   make mlflow   # in a separate terminal: MLflow UI at http://localhost:5000
+   make setup    # experiment suites -> Optuna -> materialize models/production/
+   ```
+
+4. Serve the API, locally or with Docker:
+
+   ```bash
+   make api                                  # http://localhost:8000/docs
+   # or
+   make compose-build && make compose-full   # MLflow + API + Prometheus + Grafana
+   ```
+
+> **Why is a `run_id` stored in `config/config.yaml`?** The production model is tracked by MLflow:
+> the `run_id` points to the exact run that produced it. A freshly cloned repository has a
+> `run_id` from another environment that does not exist in your local MLflow. Run `make setup` to
+> create and register your own run; it updates `config.yaml` for you.
+
+### All commands
+
+| Command | What it does |
+|---|---|
+| `make env` | Create the virtual environment (`uv sync --extra dev`) |
+| `make data` | Build `data/interim/telecom_clean.csv` from the raw Excel file |
+| `make setup` | Run every experiment suite and Optuna study, then materialize the production model |
+| `make experiment` | Run a single experiment (`src.experimentation.run_experiment`) |
+| `make train` | Train the production MLP from `config/best_params.yaml` and materialize it |
+| `make inference` | Score the interim data with the production model |
+| `make api` | Start the FastAPI app at http://localhost:8000 |
+| `make mlflow` | Start the MLflow UI at http://localhost:5000 |
+| `make notebook` | Start JupyterLab |
+| `make lint` / `make format` | Ruff / Ruff + Black |
+| `make test` | Run the test suite |
+| `make compose-full` | MLflow + API + Prometheus + Grafana in Docker |
+| `make compose-down` | Stop the Docker stack |
+
+### Interfaces
+
+| Service | URL | Credentials |
+|---|---|---|
+| API (Swagger) | http://localhost:8000/docs | — |
+| API metrics | http://localhost:8000/metrics | — |
+| MLflow UI | http://localhost:5000 | — |
+| Prometheus | http://localhost:9090 | — |
+| Grafana | http://localhost:3000 | `admin` / `admin` |
+
+---
+
+## Project structure
+
+```
+.
+├── config/
+│   ├── config.yaml            # main config: features, MLflow, production model
+│   ├── best_params.yaml       # best MLP hyperparameters + production threshold
+│   └── experiments/           # experiment, suite and Optuna YAMLs
+├── data/{raw,interim,processed,external}/
+├── docs/                      # roadmap, ML canvas, model card, EDA, KPIs, plans
+├── models/production/         # materialized production model (generated)
+├── monitoring/                # Prometheus config + alerts, Grafana dashboards
+├── notebooks/
+│   ├── 01_exploratory_data_analysis.ipynb
+│   ├── 02_experimentation.ipynb   # baselines, FE rounds, feature selection, tuning
+│   └── 03_mvp_model.ipynb         # economics, threshold, fairness, SHAP, serialization
+├── src/
+│   ├── api/                   # FastAPI: main, schemas, predictor, Prometheus metrics
+│   ├── data/                  # make_dataset, cleaning, splitting
+│   ├── evaluation/            # technical metrics
+│   ├── experimentation/       # YAML-driven experiments, suites, Optuna, threshold optimisation
+│   ├── features/              # FeatureEngineerTransformer, GeoTransformer, encoders
+│   ├── models/                # MLP, training, production serving helpers, batch prediction
+│   └── utils/                 # EDA/plot/stat helpers, MLflow + Optuna helpers, logging
+├── tests/                     # pytest suite
+├── Dockerfile · docker-compose.yml · entrypoint.sh
+├── Makefile · tasks.py        # task shortcuts (tasks.py for Windows without make)
+└── run_setup.py · run_train.py · run_inference.py
+```
+
+---
+
+## Workflows
+
+### 1. Experimentation
+
+`make setup` runs the experiment suites (base and all-features, for MLP, Logistic Regression and
+XGBoost), the Optuna studies, and then picks the best MLflow run and materializes it. For
+interactive work, use the notebooks (start `make mlflow` first). The methodology is described in
+[docs/experimentation.md](docs/experimentation.md) and [docs/exp_doc.md](docs/exp_doc.md); the
+MLflow layout in [docs/MLflow_exp.md](docs/MLflow_exp.md).
+
+### 2. Training
+
+`make train` reads `config/best_params.yaml`, rebuilds the split with the same seed, trains the
+MLP, optimises the threshold by ROI, logs to MLflow and materializes the model in
+`models/production/`. In Docker: `make compose-train`.
+
+### 3. Batch inference
+
+`make inference` scores the interim data with the materialized production model and writes the
+predictions configured in `config.yaml`.
+
+### 4. API
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/health` | Checks that the API and the model are available |
+| `POST` | `/predict` | Batch prediction: takes a list of customers, returns probability and label |
+| `GET` | `/metrics` | Prometheus metrics |
+
+Every request is validated by Pydantic v2 (HTTP **422** on error). Numeric fields
+(`Tenure Months`, `Monthly Charges`, `Total Charges`, `CLTV`) must be `>= 0`, and categorical
+fields only accept the values in the IBM Telco dataset. This matters because the model was
+trained with one-hot encoding of these exact categories: an unknown value would silently become
+an all-zero column and corrupt the prediction.
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "records": [{
+      "Gender": "Male", "Senior Citizen": "No", "Partner": "Yes", "Dependents": "No",
+      "Tenure Months": 24, "Phone Service": "Yes", "Multiple Lines": "No",
+      "Internet Service": "Fiber optic", "Online Security": "No", "Online Backup": "No",
+      "Device Protection": "No", "Tech Support": "No", "Streaming TV": "Yes",
+      "Streaming Movies": "Yes", "Contract": "Month-to-month", "Paperless Billing": "Yes",
+      "Payment Method": "Electronic check", "Monthly Charges": 85.0,
+      "Total Charges": 2040.0, "CLTV": 3500
+    }]
+  }'
+```
+
+```json
+{
+  "model": "MLP Optuna",
+  "threshold": 0.35,
+  "n_records": 1,
+  "predictions": [{ "churn_probability": 0.8234, "churn_label": 1 }]
+}
+```
+
+A Postman collection with example customers is in
+[docs/churn_api.postman_collection.json](docs/churn_api.postman_collection.json). The deployment
+design is in [docs/batch_deploy_architecture.md](docs/batch_deploy_architecture.md).
+
+### 5. Monitoring
+
+The API exposes `/metrics` via `prometheus-fastapi-instrumentator` plus custom churn metrics
+(`churn_predictions_total`, `churn_probability`, latency and error counters). Prometheus scrapes
+every 15 s, alert rules live in `monitoring/alerts.yml`, and Grafana provisions the
+"Churn API — Monitoring" dashboard automatically. See
+[docs/monitoring_plan.md](docs/monitoring_plan.md).
+
+---
+
+## Tests
+
+```bash
+make test   # or: uv run pytest
+```
+
+The suite covers the API (endpoints, validation), the feature transformers and encoders, the
+experimentation runners, Optuna and MLflow helpers, threshold optimisation, production-model
+loading and materialization, and the statistics helpers. `tests/test_schema.py` validates the
+interim dataset with Pandera, so it needs `make data` first.
+
+---
+
+## Troubleshooting
+
+- **`run_id` not found in MLflow:** the `run_id` in `config/config.yaml` comes from another
+  environment. Run `make setup`.
+- **Virtual environment not active:** `run_setup.py` and `run_inference.py` check for it. Use
+  `uv run ...` (all `make` targets already do).
+- **`UnicodeEncodeError` on Windows:** set `PYTHONIOENCODING=utf-8`
+  (PowerShell: `$env:PYTHONIOENCODING='utf-8'`).
+
+---
+
+## Data
+
+- **Dataset:** IBM Telco Customer Churn (`data/raw/Telco_customer_churn.xlsx`)
+- **Size:** 7,043 customers; 20 model inputs (16 categorical + 4 numeric)
+
+## Credits
+
+The experimentation, serving and monitoring code was first developed in the FIAP POS MLE Tech
+Challenge (phase 1) and has been ported to this repository and translated into English.

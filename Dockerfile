@@ -1,28 +1,18 @@
 FROM python:3.11-slim
 
-# Avoid Python buffering
-ENV PYTHONUNBUFFERED=1
-
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    git \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-  
-# Copy pyproject  
-COPY pyproject.toml .  
-  
-# Install dependencies  
-RUN pip install --upgrade pip && pip install .
+COPY pyproject.toml ./
+COPY src/ ./src/
+COPY config/ ./config/
+COPY models/ ./models/
+COPY run_setup.py run_train.py run_inference.py entrypoint.sh ./
 
-# Copy project files
-COPY . .
+RUN pip install --no-cache-dir -e . && chmod +x entrypoint.sh
 
-# Expose Jupyter port
-EXPOSE 8888
+ENV RUNNING_IN_DOCKER=1
 
-# Start Jupyter
-CMD ["--ip=0.0.0.0", "--port=8888", "--no-browser", "--allow-root"]
+EXPOSE 8000
+
+ENTRYPOINT ["./entrypoint.sh"]
+CMD ["api"]

@@ -1,103 +1,105 @@
 # ---------------------------
-
 # Python
-
 # ---------------------------
-
-**pycache**/
+__pycache__/
 *.py[cod]
 *$py.class
-
-# Distribution / packaging
-
 build/
 dist/
 *.egg-info/
+*.egg
 .eggs/
 
 # Virtual environments
-
 venv/
 env/
 .venv/
 
 # ---------------------------
-
-# Jupyter Notebook
+# Jupyter
+# ---------------------------
+.ipynb_checkpoints/
 
 # ---------------------------
-
-.ipynb_checkpoints
-
+# Data (keep the folder structure, ignore the content)
 # ---------------------------
-
-# Data files
-
-# ---------------------------
-
-data/*
-!data/.gitkeep
-
+/data/*
+!/data/.gitkeep
+!/data/raw/
+!/data/interim/
+!/data/processed/
+!/data/external/
+/data/raw/*
+!/data/raw/.gitkeep
+/data/interim/*
+!/data/interim/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
+/data/external/*
+!/data/external/.gitkeep
 *.csv
+*.tsv
+*.xlsx
+*.dat
 *.parquet
 *.feather
+*.h5
 *.hdf5
 
 # ---------------------------
-
-# Logs
+# Models and experiment tracking
+# ---------------------------
+/models/*
+!/models/.gitkeep
+*.pkl
+*.pt
+*.pth
+*.joblib
+mlruns/
+mlartifacts/
+*.db
+wandb/
+artifacts/
 
 # ---------------------------
-
+# Logs
+# ---------------------------
+logs/
 *.log
 
 # ---------------------------
-
-# Environment variables
-
+# Environment variables / credentials
 # ---------------------------
-
 .env
+kaggle.json
 
 # ---------------------------
-
 # Docker
-
 # ---------------------------
-
 docker-compose.override.yml
 
 # ---------------------------
-
-# IDE / Editor
-
+# IDE / editor
 # ---------------------------
-
 .vscode/
 .idea/
+*.swp
+*.swo
 
 # ---------------------------
-
 # OS files
-
 # ---------------------------
-
 .DS_Store
 Thumbs.db
 
 # ---------------------------
-
-# Kaggle credentials
-
-# ---------------------------
-
-kaggle.json
-.ai-jail
-
-# ---------------------------
-
 # Generated reports
+# ---------------------------
+reports/**/*.html
 
 # ---------------------------
-
-reports/**/*.html
+# Local tool state
+# ---------------------------
+.ai-jail
+.claude/settings.local.json
+.claude/worktrees/
