@@ -28,6 +28,9 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 
 - The production candidate is an **MLP tuned with Optuna** (44 selected features, `tanh`,
   hidden size 54), with a mean CV PR-AUC of 0.94 and ROC-AUC of 0.98.
+- **Caveat:** that 0.94 depends on `Churn Score` (another model's output), which the API does not
+  receive. Without it the same MLP reaches a PR-AUC of ~0.68. See the
+  [roadmap issues](docs/ROADMAP.md#after-the-tech-challenge-port) before trusting the served model.
 - The decision threshold is chosen by **campaign ROI** (cost per contact × retention rate), not
   fixed at 0.5. The current production threshold is **0.35**.
 - Known limitation: lower recall for customers **with dependents**; see the fairness section of

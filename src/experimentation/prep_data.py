@@ -23,7 +23,7 @@ def sanity_check(config) -> pd.DataFrame:
     logger.info("Loading data...")
     df = load_data(config)
 
-    logger.info("Iniciando sanity check...")
+    logger.info("Starting sanity check...")
     logger.info("Preparing data...")
 
     # drop cols

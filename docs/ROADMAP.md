@@ -291,15 +291,29 @@ Suggested in the EDA (section 19), not built yet:
 
 ### After the Tech Challenge port
 
-1. **`Churn Score` is a model input in the production candidate.** The Optuna MLP configs
-   (`config/experiments/optuna_mlp.yaml`, `config/best_mlp_params.yaml`) set
-   `drop_churn_score: false`. `Churn Score` is the output of another (IBM) model, and the leakage
-   audit below is not done yet. The jump in PR-AUC from ~0.67 (baselines without it) to ~0.94
-   after adding it is a strong hint. Confirm whether it is available at prediction time; if not,
-   retrain with `drop_churn_score: true` and update the model card.
+1. **`Churn Score` drives the production candidate — and the API never sends it.** Checked on
+   2026-12-06 with `scripts/churn_score_leakage_check.py` (same hyperparameters from
+   `config/best_mlp_params.yaml`, 5-fold CV on the training split, then the 30% holdout):
+
+   | Variant | CV PR-AUC | CV ROC-AUC | Holdout PR-AUC | Holdout recall @0.35 | Holdout precision @0.35 |
+   |---|---|---|---|---|---|
+   | With `Churn Score` (current config) | 0.939 ± 0.012 | 0.976 | 0.940 | 0.954 | 0.723 |
+   | Same model, `Churn Score` missing (as served by the API) | — | — | 0.680 | **0.000** | — |
+   | Retrained with `drop_churn_score: true` | 0.684 ± 0.015 | 0.861 | 0.677 | 0.882 | 0.475 |
+
+   - About 0.26 of the 0.94 PR-AUC comes from `Churn Score`, the output of IBM's own model.
+     Without it the tuned MLP is at baseline level (~0.68).
+   - **Serving bug:** the API schema has no `Churn Score` field, so `FeatureEngineerTransformer`
+     fills it with 0. With 0, the current model scores every customer below the 0.35 threshold:
+     the API flags **no one** as churn. The README response example is illustrative, not real
+     output.
+   - **To fix:** decide whether `Churn Score` exists at prediction time in the real business
+     process. If not (the likely case), set `drop_churn_score: false → true` in the Optuna configs,
+     re-run `make setup` so Optuna re-tunes for the new feature set, recompute the ROI threshold,
+     and update the model card and README numbers. Also make the transformer fail instead of
+     silently filling 0 when a feature the model was trained on is missing.
 2. **API schema vs. model inputs.** The API requires `CLTV` (used only as economic metadata in
-   training) and treats `Churn Score` as optional. If the model needs `Churn Score`, requests
-   without it will fail or be scored incorrectly. Align `config.yaml` `required_columns`, the
+   training) and has no `Churn Score` field (see 1). Align `config.yaml` `required_columns`, the
    Pydantic schema and the training features.
 3. **No CI workflow yet.** Tests (118) and lint run locally (`make test`, `make lint`); add
    GitHub Actions (phase 9). `ruff` with the default rules is clean; the extended rule set still
