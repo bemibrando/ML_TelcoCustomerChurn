@@ -34,7 +34,8 @@ case "$1" in
       --host 0.0.0.0 \
       --port 5000 \
       --backend-store-uri sqlite:////mlflow/mlflow.db \
-      --default-artifact-root /mlflow/mlartifacts \
+      --serve-artifacts \
+      --artifacts-destination /mlflow/mlartifacts \
       --allowed-hosts "mlflow,mlflow:5000,localhost,localhost:5000"
     ;;
   jupyter)

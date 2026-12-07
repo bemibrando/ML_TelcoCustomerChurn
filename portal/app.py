@@ -50,7 +50,8 @@ with st.sidebar:
     client = get_client()
     health = cached_health(client.base_url)
     if health:
-        st.success(f"API online · {health['model']}", icon=":material/check_circle:")
+        version = f" v{health['model_version']}" if health.get("model_version") else ""
+        st.success(f"API online · {health['model']}{version}", icon=":material/check_circle:")
         st.caption(f"Decision threshold **{health['threshold']:.2f}**")
     else:
         st.error("API unreachable", icon=":material/error:")

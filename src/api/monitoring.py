@@ -14,6 +14,12 @@ from src.monitoring.live import DriftMonitor
 _monitor: DriftMonitor | None = None
 
 
+def reset_drift_monitor() -> None:
+    """Reload the reference profile on next use (a new model brings its own)."""
+    global _monitor
+    _monitor = None
+
+
 def get_drift_monitor() -> DriftMonitor:
     """Load the reference profile once and reuse the monitor."""
     global _monitor

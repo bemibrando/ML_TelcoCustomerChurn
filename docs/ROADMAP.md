@@ -16,7 +16,7 @@ each phase. Update the checkboxes as work progresses.
 | 7  | Experimentation                    | ✅     | `notebooks/02_experimentation.ipynb`, `src/experimentation/`, MLflow |
 | 8  | Model Selection                    | 🟡     | `notebooks/03_mvp_model.ipynb`, `docs/model_card.md` (v2.0, no `Churn Score`) |
 | 9  | CI/CD                              | 🟡     | `.github/workflows/ci.yml` (lint, tests, image to GHCR); no model check or deploy |
-| 10 | Model Registry                     | 🟡     | MLflow runs + `run_id` in config; no registry aliases |
+| 10 | Model Registry                     | 🟡     | Versions + champion/challenger/previous aliases, promote/rollback; no automatic promotion rule |
 | 11 | Deploy                             | 🟡     | FastAPI + Streamlit portal + Docker Compose; no cloud target |
 | 12 | Monitoring                         | 🟡     | Prometheus + Grafana + alerts + data/prediction drift; no performance monitoring |
 | 13 | Drift & Retraining                 | ⬜     | Retraining pipeline + trigger rules               |
@@ -224,17 +224,21 @@ Suggested in the EDA (section 19), not built yet:
 
 ---
 
-## 10. Model Registry ⬜
+## 10. Model Registry 🟡
 
 **Goal:** one source of truth for which model version is in production.
 
-- [ ] Register the selected model (preprocessor + model + threshold) in the MLflow Model Registry
-- [ ] Use aliases: `challenger` (new candidate) and `champion` (in production)
-- [ ] Attach to each version: metrics, data/contract version, git commit, model card
-- [ ] Promotion rule: challenger becomes champion only if it beats champion on the same test set
-- [ ] Rollback procedure: point `champion` back to the previous version
+- [x] Register every trained model (pipeline + threshold + serving metadata + drift profile) in the MLflow Model Registry (`src/models/registry.py`, `make train`)
+- [x] Aliases: `challenger` (new candidate), `champion` (served) and `previous` (rollback target)
+- [x] Attach to each version: threshold, CV and out-of-fold metrics, source config
+- [ ] Also attach: data/contract version, git commit, model card
+- [ ] Promotion rule: challenger becomes champion only if it beats champion on the same test set (promotion is manual today, with a side-by-side comparison in the portal)
+- [x] Rollback: `make rollback`, `POST /models/rollback` or the portal; the API reloads without a restart
 
 **Done when:** the API loads `models:/telco-churn@champion`, never a loose local file.
+
+Today the API serves `models/production/`, which promotion fills from the registry (`champion`),
+so serving keeps working when MLflow is down. The served folder carries its version and threshold.
 
 ---
 
@@ -244,10 +248,10 @@ Suggested in the EDA (section 19), not built yet:
 
 - [x] FastAPI app in `src/api/`
   - [x] `POST /predict` (batch of records) → `{churn_probability, churn_label}` + model and threshold
-  - [ ] Return a `model_version` with each prediction
+  - [x] Return a `model_version` with each prediction
   - [x] `GET /health`; [x] `GET /model/info`
 - [x] Pydantic request schema matching the data contract
-- [ ] Load the model from the registry at startup (loads `models/production/` today; phase 10)
+- [x] Serve the registry's champion (copied into `models/production/` on promotion; phase 10)
 - [ ] Log every request/prediction (inputs, output, version, timestamp) for audit
 - [x] API Docker image + `docker-compose` services (API, MLflow, portal, Prometheus, Grafana)
 - [x] API tests (`TestClient`): valid request, invalid request, response format

@@ -1,4 +1,4 @@
-.PHONY: env data lint format test ci drift drift-simulate portal compose-portal experiment setup train inference api mlflow notebook \
+.PHONY: env data lint format test ci drift drift-simulate portal compose-portal models promote rollback register-current experiment setup train inference api mlflow notebook \
         compose-build compose-up compose-experiment compose-setup compose-optuna compose-train compose-down compose-monitoring compose-full
 
 env:
@@ -38,6 +38,19 @@ inference:
 # Streamlit front end at http://localhost:8501 (needs the API: make api)
 portal:
 	uv run --extra portal streamlit run portal/app.py
+
+# Model versions (MLflow Model Registry). A running API reloads with: curl -X POST localhost:8000/model/reload
+models:
+	uv run python -m src.models.registry list
+
+promote:
+	uv run python -m src.models.registry promote $(VERSION)
+
+rollback:
+	uv run python -m src.models.registry rollback
+
+register-current:
+	uv run python -m src.models.registry register-current
 
 # Drift check on a batch file: make drift INPUT=data/new_batch.csv
 drift:

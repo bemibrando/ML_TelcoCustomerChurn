@@ -111,6 +111,7 @@ def test_train_production_model_saves_pickle_metadata_and_updates_config(
     result = train_module.train_production_model(
         experiment_config_path=experiment_config_path,
         production_config_path=production_config_path,
+        register=False,
     )
 
     updated_config = yaml.safe_load(production_config_path.read_text(encoding="utf-8"))

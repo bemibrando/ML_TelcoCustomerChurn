@@ -26,6 +26,9 @@ TASKS = {
     "train": [PY, "run_train.py"],
     "inference": [PY, "run_inference.py"],
     "drift": [PY, "-m", "src.monitoring.run_drift_check"],
+    "models": [PY, "-m", "src.models.registry", "list"],
+    "rollback": [PY, "-m", "src.models.registry", "rollback"],
+    "register-current": [PY, "-m", "src.models.registry", "register-current"],
     "portal": [PY, "-m", "streamlit", "run", "portal/app.py"],
     "drift-simulate": [PY, "scripts/simulate_drift.py"],
     "api": [

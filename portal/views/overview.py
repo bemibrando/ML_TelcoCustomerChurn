@@ -38,7 +38,12 @@ drift_value = {
 
 status = st.columns(4)
 status[0].metric("API", "Online" if health["status"] == "ok" else health["status"], border=True)
-status[1].metric("Model", health["model"].split()[0], border=True, help=health["model"])
+status[1].metric(
+    "Model",
+    health["model"].split()[0] + (f" v{health['model_version']}" if health.get("model_version") else ""),
+    border=True,
+    help=f"{health['model']}; registry version {health.get('model_version') or 'not registered'}.",
+)
 status[2].metric(
     "Threshold",
     f"{health['threshold']:.2f}",

@@ -10,9 +10,17 @@ BATCH_CHUNK = 500
 
 
 class ChurnApiClient:
-    def __init__(self, base_url: str, *, timeout: float = 60.0, transport: httpx.BaseTransport | None = None):
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout: float = 60.0,
+        transport: httpx.BaseTransport | None = None,
+        admin_token: str | None = None,
+    ):
         self.base_url = base_url.rstrip("/")
-        self._client = httpx.Client(base_url=self.base_url, timeout=timeout, transport=transport)
+        headers = {"X-Admin-Token": admin_token} if admin_token else None
+        self._client = httpx.Client(base_url=self.base_url, timeout=timeout, transport=transport, headers=headers)
 
     def _get(self, path: str, **params: Any) -> dict[str, Any]:
         response = self._client.get(path, params=params or None)
@@ -30,6 +38,15 @@ class ChurnApiClient:
 
     def model_info(self) -> dict[str, Any]:
         return self._get("/model/info")
+
+    def list_models(self) -> dict[str, Any]:
+        return self._get("/models")
+
+    def promote(self, version: str) -> dict[str, Any]:
+        return self._post(f"/models/{version}/promote", {})
+
+    def rollback(self) -> dict[str, Any]:
+        return self._post("/models/rollback", {})
 
     def predict(self, records: Sequence[dict[str, Any]], *, track: bool = True) -> dict[str, Any]:
         """Score records. `track=False` keeps what-if scenarios out of drift monitoring."""

@@ -17,6 +17,8 @@ GRAFANA_URL = os.environ.get("PORTAL_GRAFANA_URL", "http://localhost:3000")
 # Campaign assumptions used in training (config/best_mlp_threshold_params.yaml → evaluation).
 ACTIVATION_COST = float(os.environ.get("PORTAL_ACTIVATION_COST", "50"))
 RETENTION_RATE = float(os.environ.get("PORTAL_RETENTION_RATE", "0.10"))
+# Sent as X-Admin-Token for promote/rollback when the API sets API_ADMIN_TOKEN.
+ADMIN_TOKEN = os.environ.get("PORTAL_API_ADMIN_TOKEN")
 
 # Palette (matches .streamlit/config.toml). Risk colours also differ in lightness.
 INK = "#14213d"
@@ -50,7 +52,7 @@ pio.templates.default = "plotly_white+churn"
 
 @st.cache_resource
 def get_client() -> ChurnApiClient:
-    return ChurnApiClient(API_BASE_URL)
+    return ChurnApiClient(API_BASE_URL, admin_token=ADMIN_TOKEN)
 
 
 @st.cache_data(ttl=15, show_spinner=False)

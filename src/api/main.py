@@ -2,7 +2,9 @@
 
 import time
 
-from fastapi import FastAPI, Query, Request
+import os
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -18,8 +20,9 @@ from src.api.metrics import (
     REQUESTS_TOTAL,
 )
 from src.api.model_info import build_model_info
-from src.api.monitoring import get_drift_monitor
-from src.api.predictor import get_predictor
+from src.api.monitoring import get_drift_monitor, reset_drift_monitor
+from src.api.predictor import get_predictor, reset_predictor
+from src.models import registry
 from src.monitoring.drift import compute_drift
 from src.api.schemas import (
     BatchPredictRequest,
@@ -94,6 +97,7 @@ def health():
     return HealthResponse(
         status="ok",
         model=predictor.model_name,
+        model_version=getattr(predictor, "model_version", None),
         model_path=predictor.model_path,
         model_uri=predictor.model_uri,
         threshold=predictor.threshold,
@@ -163,6 +167,7 @@ def predict_batch(
 
     return BatchPredictResponse(
         model=predictor.model_name,
+        model_version=getattr(predictor, "model_version", None),
         threshold=predictor.threshold,
         n_records=len(body.records),
         predictions=predictions,
@@ -223,3 +228,68 @@ def drift_check_batch(body: BatchPredictRequest):
         window_records=monitor.window_count,
         report=report,
     )
+
+
+# ---------------------------------------------------------------------------
+# Model versions (MLflow Model Registry)
+# ---------------------------------------------------------------------------
+
+
+def require_admin(token: str | None) -> None:
+    """Version changes need X-Admin-Token when API_ADMIN_TOKEN is set (open in local dev)."""
+    expected = os.environ.get("API_ADMIN_TOKEN")
+    if expected and token != expected:
+        raise HTTPException(status_code=401, detail="Missing or wrong X-Admin-Token.")
+
+
+def _reload() -> dict:
+    reset_predictor()
+    reset_drift_monitor()
+    predictor = get_predictor()
+    MODEL_LOADED.labels(model_name=predictor.model_name).set(1)
+    return {
+        "model": predictor.model_name,
+        "model_version": getattr(predictor, "model_version", None),
+        "threshold": predictor.threshold,
+    }
+
+
+def _registry_call(action, *args):
+    try:
+        return action(*args)
+    except registry.RegistryError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - registry unreachable or misconfigured
+        logger.exception("Model registry call failed")
+        raise HTTPException(status_code=503, detail=f"Model registry unavailable: {exc}") from exc
+
+
+@app.get("/models", tags=["Models"])
+def list_models():
+    """Registered versions, newest first, with aliases (champion, challenger, previous)."""
+    state = _registry_call(registry.list_versions)
+    state["serving"] = getattr(get_predictor(), "model_version", None)
+    return state
+
+
+@app.post("/model/reload", tags=["Models"])
+def reload_model(x_admin_token: str | None = Header(None)):
+    """Load models/production again (after `make promote` or `make train --promote`)."""
+    require_admin(x_admin_token)
+    return _reload()
+
+
+@app.post("/models/{version}/promote", tags=["Models"])
+def promote_model(version: str, x_admin_token: str | None = Header(None)):
+    """Serve a registered version: copy it into models/production, move `champion`, reload."""
+    require_admin(x_admin_token)
+    result = _registry_call(registry.promote, version)
+    return {**_reload(), "previous": result["previous"]}
+
+
+@app.post("/models/rollback", tags=["Models"])
+def rollback_model(x_admin_token: str | None = Header(None)):
+    """Serve the previous champion again."""
+    require_admin(x_admin_token)
+    result = _registry_call(registry.rollback)
+    return {**_reload(), "previous": result["previous"]}

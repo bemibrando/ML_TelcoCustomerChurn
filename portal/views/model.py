@@ -36,7 +36,7 @@ threshold_opt = info["threshold_optimization"]
 econ = threshold_opt["metrics"]
 threshold = info["threshold"]
 
-tabs = st.tabs(["Performance", "Decision & economics", "Inputs & features", "Limitations"])
+tabs = st.tabs(["Performance", "Decision & economics", "Inputs & features", "Limitations", "Versions"])
 
 # ---------------------------------------------------------------------------
 with tabs[0]:
@@ -206,3 +206,112 @@ with tabs[3]:
             st.markdown(f"**{icon} {title}**")
             st.caption(text)
     st.caption("Fairness metrics by group and the full analysis: `docs/model_card.md`.")
+
+# ---------------------------------------------------------------------------
+with tabs[4]:
+    section(
+        "Versions and promotion",
+        "Every `make train` registers a version in the MLflow Model Registry, with its threshold, "
+        "metrics and drift reference. The champion is served; a new version waits as the "
+        "challenger until it is promoted. Promotion copies the version into models/production "
+        "and the API reloads it without a restart.",
+    )
+    if note := st.session_state.pop("version_note", None):
+        st.success(note, icon=":material/check_circle:")
+    try:
+        state = client.list_models()
+    except Exception as exc:  # noqa: BLE001
+        st.warning(f"{describe_error(exc)}\n\nThe registry lives in MLflow (`make mlflow`, or the "
+                   "`mlflow` service in Docker).", icon=":material/cloud_off:")
+        state = None
+
+    if state is not None and not state["versions"]:
+        st.info("No versions registered yet. Run `make register-current` to adopt the served model, "
+                "or `make train` to train and register one.")
+    elif state is not None:
+        aliases = st.columns(4)
+        aliases[0].metric("Serving", f"v{state['serving']}" if state.get("serving") else "unversioned",
+                          border=True, help="The version loaded by this API process.")
+        for col, (label, key) in zip(aliases[1:], [("Champion", "champion"), ("Challenger", "challenger"),
+                                                   ("Previous", "previous")]):
+            col.metric(label, f"v{state[key]}" if state[key] else "—", border=True)
+
+        rows = pd.DataFrame([
+            {
+                "version": f"v{v['version']}",
+                "aliases": ", ".join(v["aliases"]) or "",
+                "created (UTC)": v["created_at"].replace("T", " ")[:16],
+                "threshold": v["threshold"],
+                "CV PR-AUC": v["metrics"].get("cv_pr_auc"),
+                "CV ROC-AUC": v["metrics"].get("cv_roc_auc"),
+                "recall @ threshold": v["metrics"].get("oof_recall"),
+                "ROI": v["metrics"].get("roi"),
+                "last promoted": (v["promoted_at"] or "").replace("T", " ")[:16],
+            }
+            for v in state["versions"]
+        ])
+        st.dataframe(
+            rows, hide_index=True, width="stretch",
+            column_config={
+                "CV PR-AUC": st.column_config.NumberColumn(format="%.3f"),
+                "CV ROC-AUC": st.column_config.NumberColumn(format="%.3f"),
+                "recall @ threshold": st.column_config.NumberColumn(format="percent"),
+                "ROI": st.column_config.NumberColumn(format="%.2f"),
+            },
+        )
+
+        by_version = {v["version"]: v for v in state["versions"]}
+        champion = by_version.get(state["champion"] or "")
+        challenger = by_version.get(state["challenger"] or "")
+        if champion and challenger:
+            st.markdown(f"**Challenger v{challenger['version']} vs. champion v{champion['version']}**")
+            compare = st.columns(4)
+            for col, (key, label, fmt) in zip(compare, [("cv_pr_auc", "CV PR-AUC", "{:.3f}"),
+                                                        ("cv_roc_auc", "CV ROC-AUC", "{:.3f}"),
+                                                        ("oof_recall", "Recall @ threshold", "{:.1%}"),
+                                                        ("roi", "ROI", "{:.2f}")]):
+                new, old = challenger["metrics"].get(key), champion["metrics"].get(key)
+                if new is None or old is None:
+                    continue
+                col.metric(label, fmt.format(new), f"{new - old:+.3f} vs. champion", border=True)
+
+        act_left, act_right = st.columns(2, gap="large")
+        with act_left.container(border=True):
+            st.markdown("**Promote a version**")
+            candidates = [v["version"] for v in state["versions"] if v["version"] != state.get("champion")]
+            if not candidates:
+                st.caption("Only one version is registered.")
+            else:
+                default = candidates.index(state["challenger"]) if state["challenger"] in candidates else 0
+                target = st.selectbox("Version to serve", candidates, index=default,
+                                      format_func=lambda v: f"v{v}" + (" (challenger)" if v == state["challenger"] else ""))
+                confirmed = st.checkbox(f"I understand v{target} will replace v{state['champion']} for every request.")
+                if st.button("Promote", type="primary", icon=":material/upgrade:", disabled=not confirmed):
+                    try:
+                        result = client.promote(target)
+                    except Exception as exc:  # noqa: BLE001
+                        st.error(describe_error(exc))
+                    else:
+                        st.cache_data.clear()
+                        st.session_state["version_note"] = (
+                            f"v{result['model_version']} is now served (threshold {result['threshold']:.2f}); "
+                            f"v{result['previous']} kept as the rollback target."
+                        )
+                        st.rerun()
+        with act_right.container(border=True):
+            st.markdown("**Roll back**")
+            if state["previous"]:
+                st.caption(f"Serve v{state['previous']} again, the champion before the last promotion.")
+                if st.button(f"Roll back to v{state['previous']}", icon=":material/undo:"):
+                    try:
+                        result = client.rollback()
+                    except Exception as exc:  # noqa: BLE001
+                        st.error(describe_error(exc))
+                    else:
+                        st.cache_data.clear()
+                        st.session_state["version_note"] = f"Rolled back: v{result['model_version']} is served again."
+                        st.rerun()
+            else:
+                st.caption("Nothing to roll back to yet: no version has been replaced.")
+        st.caption(f"Registry: `{state['registered_model']}` at `{state['tracking_uri']}`. "
+                   "CLI: `make models`, `make promote VERSION=<n>`, `make rollback`.")

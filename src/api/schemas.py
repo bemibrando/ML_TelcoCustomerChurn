@@ -88,6 +88,7 @@ class BatchPredictRequest(BaseModel):
 
 class BatchPredictResponse(BaseModel):
     model: str
+    model_version: Optional[str] = None
     threshold: float
     n_records: int
     predictions: List[PredictionResult]
@@ -102,6 +103,7 @@ class DriftStatusResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     model: str
+    model_version: Optional[str] = None
     model_path: str
     model_uri: str
     threshold: float

@@ -197,3 +197,70 @@ def test_model_info_endpoint(monkeypatch):
     response = client.get("/model/info")
     assert response.status_code == 200
     assert response.json() == {"model": "MLP Optuna", "seen": "settings"}
+
+
+# ---------------------------------------------------------------------------
+# Model versions
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def fake_registry(monkeypatch):
+    calls = []
+    monkeypatch.setattr("src.api.main.registry.list_versions",
+                        lambda: {"registered_model": "m", "champion": "1", "versions": []})
+    monkeypatch.setattr("src.api.main.registry.promote",
+                        lambda version: calls.append(("promote", version)) or {"previous": "1"})
+
+    def rollback():
+        calls.append(("rollback",))
+        return {"previous": "2"}
+
+    monkeypatch.setattr("src.api.main.registry.rollback", rollback)
+    monkeypatch.setattr("src.api.main.reset_predictor", lambda: calls.append(("reset",)))
+    monkeypatch.setattr("src.api.main.reset_drift_monitor", lambda: None)
+    return calls
+
+
+def test_list_models_includes_served_version(fake_registry):
+    response = client.get("/models")
+    assert response.status_code == 200
+    assert response.json()["champion"] == "1"
+    assert "serving" in response.json()
+
+
+def test_promote_reloads_the_model(fake_registry):
+    response = client.post("/models/2/promote")
+    assert response.status_code == 200
+    assert response.json()["previous"] == "1"
+    assert fake_registry == [("promote", "2"), ("reset",)]
+
+
+def test_rollback_reloads_the_model(fake_registry):
+    assert client.post("/models/rollback").json()["previous"] == "2"
+    assert fake_registry == [("rollback",), ("reset",)]
+
+
+def test_promote_maps_registry_errors(monkeypatch, fake_registry):
+    from src.models.registry import RegistryError
+
+    def missing(version):
+        raise RegistryError("no version 9")
+
+    monkeypatch.setattr("src.api.main.registry.promote", missing)
+    response = client.post("/models/9/promote")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "no version 9"
+
+
+def test_version_changes_need_the_admin_token_when_set(monkeypatch, fake_registry):
+    monkeypatch.setenv("API_ADMIN_TOKEN", "s3cret")
+    assert client.post("/models/rollback").status_code == 401
+    assert client.post("/model/reload", headers={"X-Admin-Token": "wrong"}).status_code == 401
+    assert client.post("/models/rollback", headers={"X-Admin-Token": "s3cret"}).status_code == 200
+
+
+def test_predict_reports_the_model_version(monkeypatch):
+    monkeypatch.setattr(_DummyPredictor, "model_version", "3", raising=False)
+    response = client.post("/predict", json={"records": [_SAMPLE_RECORD]})
+    assert response.json()["model_version"] == "3"

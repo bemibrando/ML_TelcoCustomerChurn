@@ -28,6 +28,7 @@ class ChurnPredictor:
             workspace_root=BASE_DIR,
         )
         self.model_name = self.settings.model_name
+        self.model_version = self.settings.model_version
         self.model_uri = str(self.settings.model_path)
         self.threshold = self.settings.threshold
         self.model_path = str(materialize_production_model(self.settings))
@@ -69,6 +70,12 @@ class ChurnPredictor:
 
 
 _predictor: ChurnPredictor | None = None
+
+
+def reset_predictor() -> None:
+    """Drop the loaded model so the next request loads models/production again."""
+    global _predictor
+    _predictor = None
 
 
 def get_predictor() -> ChurnPredictor:

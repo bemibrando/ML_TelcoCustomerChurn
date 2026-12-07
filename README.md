@@ -86,7 +86,8 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 | `make data` | Build `data/interim/telecom_clean.csv` from the raw Excel file |
 | `make setup` | Run every experiment suite and Optuna study, then materialize the production model |
 | `make experiment` | Run a single experiment (`src.experimentation.run_experiment`) |
-| `make train` | Train the production MLP from `config/best_params.yaml` and materialize it |
+| `make train` | Train the production MLP and register it as a new version (first one is served) |
+| `make models` / `make promote VERSION=n` / `make rollback` | List, serve or roll back model versions |
 | `make inference` | Score the interim data with the production model |
 | `make drift` | Drift check on a batch (`INPUT=path.csv`; default: interim data) |
 | `make drift-simulate` | Run the drift detector on simulated shifts of the holdout |
@@ -158,11 +159,28 @@ interactive work, use the notebooks (start `make mlflow` first). The methodology
 [docs/experimentation.md](docs/experimentation.md) and [docs/exp_doc.md](docs/exp_doc.md); the
 MLflow layout in [docs/MLflow_exp.md](docs/MLflow_exp.md).
 
-### 2. Training
+### 2. Training and model versions
 
-`make train` reads `config/best_params.yaml`, rebuilds the split with the same seed, trains the
-MLP, optimises the threshold by ROI, logs to MLflow and materializes the model in
-`models/production/`. In Docker: `make compose-train`.
+`make train` trains the MLP from `config/best_mlp_threshold_params.yaml` (the Optuna result plus
+the ROI threshold) on all customers and **registers it as a new version** in the MLflow Model
+Registry (`telco-churn-mlp`), with its threshold, metrics and drift reference. The very first
+version is served at once; later ones wait as the **challenger**:
+
+| Command | What it does |
+|---|---|
+| `make models` | List versions with their aliases (`champion`, `challenger`, `previous`) and metrics |
+| `make promote VERSION=3` | Serve version 3: copy it into `models/production/`, move `champion`, keep the old one as `previous` |
+| `make rollback` | Serve the `previous` champion again |
+| `make register-current` | Adopt a model already in `models/production/` as a version (one-off migration) |
+
+A running API picks the change up with `POST /model/reload`; promoting from the API or the
+portal's **Model → Versions** tab reloads it automatically. Each prediction reports the
+`model_version` that produced it. Set `API_ADMIN_TOKEN` to require an `X-Admin-Token` header on
+promote, rollback and reload (the portal sends `PORTAL_API_ADMIN_TOKEN`).
+
+The registry is wherever `MLFLOW_TRACKING_URI` points: the local `mlflow.db` by default, the
+`mlflow` service in Docker (`make compose-train` registers there). To skip the registry, run
+`python run_train.py --no-register`; add `--promote` to serve the new version immediately.
 
 ### 3. Batch inference
 
@@ -175,6 +193,10 @@ predictions configured in `config.yaml`.
 |---|---|---|
 | `GET` | `/health` | Checks that the API and the model are available |
 | `GET` | `/model/info` | What is served: inputs, hyperparameters, CV metrics, threshold economics, drift reference |
+| `GET` | `/models` | Registered versions with aliases and metrics, and the version being served |
+| `POST` | `/models/{version}/promote` | Serve a version (copy from the registry, move `champion`, reload) |
+| `POST` | `/models/rollback` | Serve the previous champion again |
+| `POST` | `/model/reload` | Reload `models/production/` (after a CLI promotion) |
 | `POST` | `/predict` | Batch prediction: takes a list of customers, returns probability and label (`?track=false` keeps what-if calls out of drift monitoring) |
 | `GET` | `/metrics` | Prometheus metrics |
 | `GET` | `/monitoring/drift` | Latest drift check on recent requests (`?refresh=true` to recompute) |

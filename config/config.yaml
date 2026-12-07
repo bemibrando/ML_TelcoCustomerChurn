@@ -108,6 +108,9 @@ mlflow:
   tracking_uri: sqlite:///mlflow.db
 production:
   active_model: mlp_optuna_prod
+  registry:
+    enabled: true
+    model_name: telco-churn-mlp
   source:
     run_id: d16e9e7d1d7e4a8c8e1a9852ceff2f86
   models:

@@ -35,6 +35,7 @@ make compose-full     # mlflow + api + portal + prometheus + grafana
 | `PORTAL_GRAFANA_URL` | `http://localhost:3000` | Link to the Grafana dashboards |
 | `PORTAL_ACTIVATION_COST` | `50` | Cost of one retention contact (campaign economics) |
 | `PORTAL_RETENTION_RATE` | `0.10` | Share of contacted churners who stay |
+| `PORTAL_API_ADMIN_TOKEN` | unset | Sent as `X-Admin-Token` when the API protects promote/rollback with `API_ADMIN_TOKEN` |
 
 The last two match the assumptions used to choose the decision threshold
 (`config/best_mlp_threshold_params.yaml` → `evaluation`).
@@ -50,7 +51,7 @@ monitoring, Drift simulator); **About** (Model).
 | **Predict** | Fill in one customer (or paste a spreadsheet row) → churn probability gauge, flag/no-flag decision, risk band, campaign economics when CLTV is given, and **retention levers** |
 | **Batch scoring** | Upload CSV/XLSX → column matching and per-cell validation → scoring in chunks → customer table with risk bands and CSV export, segment charts, **accuracy** with an adjustable threshold when the real outcome is included, and a **drift check** of the batch |
 | **Drift monitoring** | The API's rolling window of recent traffic vs. the training data: status, PSI per feature and for predictions, the biggest change per feature, "recompute now" |
-| **Model** | From `GET /model/info`: cross-validated metrics, the threshold decision with its confusion matrix and campaign economics (waterfall), inputs, engineered and excluded features, pipeline and hyperparameters, known limitations |
+| **Model** | From `GET /model/info` and `GET /models`: a **Versions** tab (champion, challenger and previous, metrics side by side, promote with a confirmation, roll back), plus cross-validated metrics, the threshold decision with its confusion matrix and campaign economics (waterfall), inputs, engineered and excluded features, pipeline and hyperparameters, known limitations |
 | **Drift simulator** | Pick features and shift them (numbers by % or a constant, categories by moving a share of customers to a value), or start from a preset scenario → drift status before/after, which shifts were caught, side effects, and how the share flagged for the campaign moves; optionally send the shifted batch to live monitoring |
 
 ### Retention levers

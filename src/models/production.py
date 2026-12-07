@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -95,6 +95,7 @@ class ProductionModelSettings:
     output_path: Path
     target_column: str | None
     reference_profile_path: Path | None = None
+    model_version: str | None = None
 
 
 def _normalize_column_list(columns: Sequence[str]) -> tuple[str, ...]:
@@ -136,7 +137,7 @@ def load_production_settings(
     inference_cfg = model_cfg["inference"]
     pipeline_cfg = model_cfg["pipeline"]
 
-    return ProductionModelSettings(
+    settings = ProductionModelSettings(
         model_key=model_key,
         model_name=model_cfg["display_name"],
         framework=model_cfg["framework"],
@@ -154,6 +155,27 @@ def load_production_settings(
             str(Path(model_cfg["model_path"]).parent / "reference_profile.json"),
         ),
     )
+    return _apply_serving_metadata(settings)
+
+
+def _apply_serving_metadata(settings: ProductionModelSettings) -> ProductionModelSettings:
+    """The served folder describes itself: its threshold and registry version win over config.
+
+    A version promoted from the model registry carries its own threshold, so the API never
+    pairs one version's model with another version's threshold.
+    """
+    if not settings.metadata_path.exists():
+        return settings
+    try:
+        metadata = json.loads(settings.metadata_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return settings
+    changes: dict[str, Any] = {}
+    if metadata.get("threshold") is not None:
+        changes["threshold"] = float(metadata["threshold"])
+    if metadata.get("model_version") is not None:
+        changes["model_version"] = str(metadata["model_version"])
+    return replace(settings, **changes) if changes else settings
 
 
 def _normalize_record(record: Any) -> dict[str, Any]:
