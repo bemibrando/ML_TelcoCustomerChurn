@@ -96,7 +96,7 @@ def test_evaluate_candidate_trains_logs_model_and_calls_mlflow_evaluate(monkeypa
     monkeypatch.setattr(
         evaluate_module.mlflow_sklearn,
         "log_model",
-        lambda model, artifact_path: events.append(("log_model", artifact_path, model)),
+        lambda model, artifact_path, **kwargs: events.append(("log_model", artifact_path, model)),
     )
     monkeypatch.setattr(
         evaluate_module.mlflow_pyfunc,

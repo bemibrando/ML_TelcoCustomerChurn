@@ -19,7 +19,7 @@ data:
 
 features:
   engineering:
-    drop_churn_score: false
+    drop_churn_score: true
     add_engagement_score: true
     add_tenure_group: true
     add_tenure_log: true

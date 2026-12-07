@@ -59,7 +59,7 @@ def stub_predictor(monkeypatch):
     monkeypatch.setattr("src.api.main.get_predictor", lambda: _DummyPredictor())
 
 
-def test_health_retorna_ok():
+def test_health_returns_ok():
     response = client.get("/health")
     assert response.status_code == 200
     data = response.json()
@@ -91,19 +91,25 @@ def test_predict_batch_multiple_records():
     assert len(data["predictions"]) == 5
 
 
-def test_predict_body_invalido_retorna_422():
+def test_predict_invalid_body_returns_422():
     response = client.post("/predict", json={"records": []})
     assert response.status_code == 422
 
 
-def test_predict_campo_ausente_retorna_422():
-    record_incompleto = {
+def test_predict_missing_field_returns_422():
+    incomplete_record = {
         key: value for key, value in _SAMPLE_RECORD.items() if key != "gender"
     }
-    response = client.post("/predict", json={"records": [record_incompleto]})
+    response = client.post("/predict", json={"records": [incomplete_record]})
     assert response.status_code == 422
 
 
 def test_health_latency_header():
     response = client.get("/health")
     assert "x-latency-ms" in response.headers
+
+
+def test_predict_accepts_record_without_cltv():
+    record = {key: value for key, value in _SAMPLE_RECORD.items() if key != "CLTV"}
+    response = client.post("/predict", json={"records": [record]})
+    assert response.status_code == 200

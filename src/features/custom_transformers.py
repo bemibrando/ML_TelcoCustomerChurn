@@ -148,8 +148,11 @@ class FeatureEngineerTransformer(BaseEstimator, TransformerMixin):
             transformed = transformed.drop(
                 columns=[self.churn_score_column], errors="ignore"
             )
-        elif self.churn_score_column not in transformed.columns:
-            transformed[self.churn_score_column] = 0
+        else:
+            # Fail loudly: silently filling a missing score with 0 shifts every prediction.
+            _require_columns(
+                transformed, [self.churn_score_column], "drop_churn_score=False"
+            )
 
         if self.add_engagement_score:
             _require_columns(

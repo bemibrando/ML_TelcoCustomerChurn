@@ -237,3 +237,20 @@ def test_geo_transformer_geo_cluster_strategy_creates_geo_cluster():
     assert transformed["Geo_Cluster"].iloc[3] == "cluster_missing"
     for column in ["City", "Zip Code", "Latitude", "Longitude", "Lat Long"]:
         assert column not in transformed.columns
+
+
+def test_feature_engineer_transformer_raises_when_kept_churn_score_is_missing():
+    df = make_sample_df().drop(columns=["Churn Score"])
+
+    transformer = FeatureEngineerTransformer(drop_churn_score=False)
+
+    with pytest.raises(KeyError, match="Churn Score"):
+        transformer.fit_transform(df)
+
+
+def test_feature_engineer_transformer_ignores_missing_churn_score_when_dropped():
+    df = make_sample_df().drop(columns=["Churn Score"])
+
+    transformed = FeatureEngineerTransformer(drop_churn_score=True).fit_transform(df)
+
+    assert "Churn Score" not in transformed.columns

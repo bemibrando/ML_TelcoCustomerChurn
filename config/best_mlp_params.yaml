@@ -15,7 +15,7 @@ data:
   - CustomerID
 features:
   engineering:
-    drop_churn_score: false
+    drop_churn_score: true
     add_engagement_score: true
     add_tenure_group: true
     add_tenure_log: true
@@ -38,12 +38,12 @@ model:
   name: mlp
   params:
     output_dim: 1
-    hidden_dim: 39
+    hidden_dim: 40
     activation: tanh
-    dropout: 0.2
-    lr: 0.0006148315502475753
-    weight_decay: 0.0
-    batch_size: 80
+    dropout: 0.3
+    lr: 0.0004289442822209528
+    weight_decay: 1.0e-05
+    batch_size: 112
     max_epochs: 80
     patience: 16
     min_delta: 0.001
@@ -111,16 +111,16 @@ optuna_result:
   source_config: config\experiments\optuna_mlp.yaml
   primary_metric: pr_auc
   best_metrics:
-    pr_auc_mean: 0.9402462594082005
-    pr_auc_std: 0.011493624796052607
-    roc_auc_mean: 0.9762727622056631
-    roc_auc_std: 0.004699803212885846
-    recall_mean: 0.9227633002837005
-    recall_std: 0.03436742724736621
-    precision_mean: 0.7833252138156388
-    precision_std: 0.018170563119457386
-    f1_score_mean: 0.8465809908464067
-    f1_score_std: 0.004914673052914038
-    fit_time_mean: 2.0597213745117187
-    score_time_mean: 0.02528853416442871
-  best_trial_number: 18
+    pr_auc_mean: 0.6862927513283933
+    pr_auc_std: 0.01288995847415343
+    roc_auc_mean: 0.861690339777008
+    roc_auc_std: 0.007207954775571854
+    recall_mean: 0.8111491328127286
+    recall_std: 0.014382797791776392
+    precision_mean: 0.5414536930018929
+    precision_std: 0.015602029882277697
+    f1_score_mean: 0.6492646951564522
+    f1_score_std: 0.012793867342324055
+    fit_time_mean: 4.7485274314880375
+    score_time_mean: 0.05433235168457031
+  best_trial_number: 39

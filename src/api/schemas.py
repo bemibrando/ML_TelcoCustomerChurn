@@ -1,6 +1,6 @@
 """Pydantic schemas for the batch inference API input and output."""
 
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -71,7 +71,8 @@ class CustomerFeatures(BaseModel):
     )
     monthly_charges: float = Field(..., alias="Monthly Charges", ge=0, examples=[65.0])
     total_charges: float = Field(..., alias="Total Charges", ge=0, examples=[780.0])
-    cltv: float = Field(..., alias="CLTV", ge=0, examples=[3500])
+    # Not a model input: CLTV is economic metadata (campaign value), accepted but not scored.
+    cltv: Optional[float] = Field(None, alias="CLTV", ge=0, examples=[3500])
 
     model_config = {"populate_by_name": True}
 

@@ -163,7 +163,11 @@ def evaluate_candidate(config: dict[str, Any], set_experiment: bool = True) -> d
     ]
 
     with mlflow.start_run(run_name=f"{model_name}_holdout"):
-        mlflow_sklearn.log_model(pipeline, artifact_path="candidate_pipeline")
+        mlflow_sklearn.log_model(
+            pipeline,
+            artifact_path="candidate_pipeline",
+            serialization_format=mlflow_sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
+        )
         eval_model_info = mlflow_pyfunc.log_model(
             artifact_path="candidate_eval_model",
             python_model=model_for_evaluation,

@@ -136,8 +136,8 @@ def test_run_optuna_logs_parent_run_and_writes_best_yaml(monkeypatch, tmp_path):
     monkeypatch.setattr(
         run_optuna_module.mlflow_sklearn,
         "log_model",
-        lambda model, artifact_path: logged_model.update(
-            {"model": model, "artifact_path": artifact_path}
+        lambda model, artifact_path, serialization_format=None: logged_model.update(
+            {"model": model, "artifact_path": artifact_path, "format": serialization_format}
         ),
     )
 
@@ -167,6 +167,7 @@ def test_run_optuna_logs_parent_run_and_writes_best_yaml(monkeypatch, tmp_path):
     assert ("start_run", "mlp", False) in events
     assert logged_model["model"] is best_pipeline
     assert logged_model["artifact_path"] == "best_model"
+    assert logged_model["format"] == run_optuna_module.mlflow_sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE
     assert best_pipeline.fit_calls == [("X_train", "y_train")]
     assert ("artifact", "best_mlp_params.yaml") in logged_artifacts
 
@@ -225,7 +226,7 @@ def test_run_optuna_prefers_env_tracking_uri(monkeypatch, tmp_path):
     monkeypatch.setattr(run_optuna_module.mlflow, "log_params", lambda params: None)
     monkeypatch.setattr(run_optuna_module.mlflow, "log_metrics", lambda metrics: None)
     monkeypatch.setattr(run_optuna_module.mlflow, "log_artifact", lambda path: None)
-    monkeypatch.setattr(run_optuna_module.mlflow_sklearn, "log_model", lambda model, artifact_path: None)
+    monkeypatch.setattr(run_optuna_module.mlflow_sklearn, "log_model", lambda model, artifact_path, **kwargs: None)
 
     run_optuna_module.run_optuna(
         {

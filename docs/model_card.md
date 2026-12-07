@@ -3,16 +3,26 @@
 ## Model Description
 
 **Name:** MLP Optuna for Churn Prediction  
-**Version:** 1.1.0  
+**Version:** 2.0.0  
 **Type:** Binary classification (`churn = 1` / `no churn = 0`)  
 **Framework:** PyTorch + Scikit-Learn + MLflow  
-**Status:** Production candidate serialized in MLflow  
-**Model URI:** `runs:/71b3084f4c444df4a2470992a83cbe92/model`
+**Status:** Production candidate, retrained without `Churn Score` (2026-12-06)  
+**Artifact:** `models/production/mlp_optuna/model.pkl` (built by `make train`)
 
-The final model was consolidated in the notebook [03_mvp_model.ipynb](../notebooks/03_mvp_model.ipynb), with serialization logged in the `tc-f1-nb03-MLP-production-performance` experiment.
+### What changed in 2.0.0
 
-> The run IDs in this card come from the original training environment. After cloning, run
-> `make setup` to produce and register your own runs; the IDs will differ.
+Version 1.1 used `Churn Score` (the output of IBM's own churn model) as an input. That column
+explained about 0.26 of its 0.94 PR-AUC, and the API never received it: the feature step filled
+it with 0, so the served model flagged **no** customer as churn. Version 2.0 is re-tuned with
+Optuna without `Churn Score`, the threshold is re-optimised for ROI, and a missing kept column
+now raises an error instead of being filled silently. The comparison is reproducible with
+`scripts/churn_score_leakage_check.py`.
+
+The v1.1 analysis was consolidated in [03_mvp_model.ipynb](../notebooks/03_mvp_model.ipynb);
+that notebook still reflects v1.1 and needs a re-run.
+
+> Run IDs are environment-specific. Run `make setup` (or the Optuna → threshold → `make train`
+> chain) to produce your own runs.
 
 ---
 
@@ -49,6 +59,10 @@ The final pipeline uses:
 - `StandardScaler(with_mean=False)`
 - the `MLPClassifierWrapper` wrapper
 
+**Excluded inputs:** `Churn Score` (another model's output; leakage), `Churn Reason` and
+`Churn Label` (post-event), geography (`GeoTransformer(strategy="drop")`). `CLTV` is economic
+metadata for the threshold analysis, not a feature.
+
 **Final number of selected features:** `44`
 
 Notable selected features:
@@ -73,11 +87,13 @@ Notable selected features:
 
 - `selector__k = 44`
 - `model__activation = tanh`
-- `model__hidden_dim = 54`
+- `model__hidden_dim = 40`
 - `model__dropout = 0.3`
-- `model__lr = 0.000718278415521642`
-- `model__weight_decay = 0.0`
-- `model__batch_size = 128`
+- `model__lr = 0.000429`
+- `model__weight_decay = 1e-5`
+- `model__batch_size = 112`
+
+Best of 50 Optuna trials (trial 39), maximising mean CV PR-AUC.
 
 ### Fixed wrapper parameters in the final pipeline
 
@@ -86,14 +102,17 @@ Notable selected features:
 - `min_delta = 1e-3`
 - `val_size = 0.15`
 - `random_state = 42`
-- `production threshold = 0.35`
+- `production threshold = 0.21`
 
 ### Economic criterion used in notebook 03
 
 - `activation_cost = BRL 50`
 - `retention_rate = 0.10`
 
-The production threshold did not stay at `0.5`. It was explicitly set to `0.35` in the final serialization step to reflect the decision policy chosen for rollout.
+The production threshold is not `0.5`. `run_threshold_optimization` picks the threshold that
+maximises campaign ROI on out-of-fold predictions: `0.21`. At that point the campaign contacts
+about 62% of customers to reach 96% of churners. If contact capacity is limited, raise the
+threshold and accept a lower recall (see "Economic Logic").
 
 ---
 
@@ -101,26 +120,35 @@ The production threshold did not stay at `0.5`. It was explicitly set to `0.35` 
 
 ### Development (cross-validation / OOF)
 
-Best `MLP Optuna` configuration found during tuning:
+Best `MLP Optuna` configuration, 5-fold stratified CV on the training split (recall, precision
+and F1 at threshold 0.5):
 
-| Metric | Value |
-|---|---:|
-| Mean PR-AUC | 0.9401 |
-| Mean ROC-AUC | 0.9763 |
-| Mean recall | 0.9273 |
-| Mean precision | 0.7803 |
-| Mean F1 | 0.8469 |
-| Mean fit time (s) | 2.6048 |
-| Mean score time (s) | 0.0285 |
+| Metric | v2.0 (no `Churn Score`) | v1.1 (with `Churn Score`) |
+|---|---:|---:|
+| Mean PR-AUC | 0.686 ± 0.013 | 0.940 |
+| Mean ROC-AUC | 0.862 ± 0.007 | 0.976 |
+| Mean recall | 0.811 | 0.927 |
+| Mean precision | 0.541 | 0.780 |
+| Mean F1 | 0.649 | 0.847 |
+
+The v1.1 numbers are not achievable in production, because `Churn Score` is not available at
+prediction time.
 
 ### Final validation and production
 
-The production candidate was:
-- refitted on the whole `train_val`
-- evaluated on `X_test`
-- serialized in MLflow with `threshold = 0.35`
+The production candidate was refitted on the whole training split (70%) and evaluated on the
+30% holdout (2,113 customers):
 
-The final holdout metrics and related artifacts were logged in MLflow in the model serialization run and in the `holdout_evaluation`, `shap` and `fairness` runs of the `tc-f1-nb03-MLP-production-performance` experiment.
+| Metric | Holdout |
+|---|---:|
+| PR-AUC | 0.680 |
+| ROC-AUC | 0.861 |
+| Recall @ 0.21 | 0.963 |
+| Precision @ 0.21 | 0.414 |
+| F1 @ 0.21 | 0.579 |
+| Share of customers contacted @ 0.21 | 61.7% |
+
+Scoring the holdout with only the columns the API sends gives identical probabilities.
 
 ---
 
@@ -142,6 +170,10 @@ Main components:
 
 This change mattered: with a fixed campaign cost, artificially low thresholds looked optimal only because the fixed cost was diluted.
 
+At the v2.0 threshold (`0.21`, out-of-fold on the training split): `ROI = 1.27`,
+`IEL = 192,390`, total contact cost `151,850`, `TP = 1,252`, `FP = 1,785`, `FN = 56`. For
+comparison, v1.1 reported `ROI = 3.90`, but only because of `Churn Score`.
+
 ---
 
 ## Economic Ablation
@@ -154,7 +186,7 @@ Scenarios compared:
 
 For the `MLP Optuna`, the weighted scenario did not bring enough gain in the tested context and lowered the main economic indicators compared with the plain scenario.
 
-In the unweighted scenario, the `MLP Optuna` reached:
+In the unweighted scenario, the v1.1 `MLP Optuna` (with `Churn Score`) reached:
 - `IEL = 329343.52`
 - `ROI = 2.52`
 
@@ -178,7 +210,27 @@ The fairness analysis ran on the `holdout`, comparing groups by:
 
 An auxiliary comparison at `threshold = 0.5` showed similar gaps, which suggests the gaps were not created only by the choice of the final threshold.
 
-### Main findings
+### v2.0 holdout results (threshold 0.21)
+
+| Group | n | Selection rate | Recall | FPR |
+|---|---:|---:|---:|---:|
+| Senior Citizen = No | 1,765 | 0.578 | 0.956 | 0.463 |
+| Senior Citizen = Yes | 348 | 0.813 | 0.980 | 0.687 |
+| Partner = No | 1,083 | 0.755 | 0.972 | 0.648 |
+| Partner = Yes | 1,030 | 0.471 | 0.946 | 0.354 |
+| Dependents = No | 1,632 | 0.738 | 0.971 | 0.627 |
+| Dependents = Yes | 481 | 0.206 | **0.838** | 0.153 |
+| Contract = Month-to-month | 1,171 | 0.915 | 0.986 | 0.862 |
+| Contract = One year | 439 | 0.417 | 0.868 | 0.355 |
+| Contract = Two year | 503 | 0.097 | **0.417** | 0.090 |
+
+The pattern from v1.1 holds: customers **with dependents** have lower recall (0.84 vs 0.97), and
+the model misses most churners on **two-year contracts** (recall 0.42). The low threshold also
+gives high false-positive rates for month-to-month and senior customers, which matters for
+contact fatigue rather than for missed churners. The detailed metrics below are from v1.1 and
+are kept for history.
+
+### Main findings (v1.1)
 
 #### 1. Gender
 
@@ -310,9 +362,9 @@ Next iterations can investigate:
 
 - **Origin:** POS MLE - Tech Challenge Phase 1, extended in this repository
 - **Consolidation notebook:** [03_mvp_model.ipynb](../notebooks/03_mvp_model.ipynb)
-- **Upstream Optuna MLP run:** `3132d9b960c947afa75163c1ca0679b8`
-- **Production serialization run:** `71b3084f4c444df4a2470992a83cbe92`
-- **Serialization format:** `mlflow.sklearn` with `cloudpickle`
-- **Production threshold:** `0.35`
-- **Last updated:** `2026-05-02`
+- **Tuning config:** `config/experiments/optuna_mlp.yaml` → `config/best_mlp_params.yaml` →
+  `config/best_mlp_threshold_params.yaml` → `make train`
+- **Serialization format:** `joblib` locally; `mlflow.sklearn` with `cloudpickle` in MLflow runs
+- **Production threshold:** `0.21`
+- **Last updated:** `2026-12-06`
 - **Maintainer:** Bianca Emi (ML Engineer)

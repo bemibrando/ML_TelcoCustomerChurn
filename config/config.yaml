@@ -114,7 +114,7 @@ production:
     mlp_optuna_prod:
       display_name: MLP Optuna
       framework: sklearn
-      threshold: 0.33
+      threshold: 0.21
       model_path: models/production/mlp_optuna/model.pkl
       local:
         artifact_dir: models/production/mlp_optuna
@@ -150,14 +150,11 @@ production:
         - Payment Method
         - Monthly Charges
         - Total Charges
-        - CLTV
         optional_columns:
         - City
         - Zip Code
         - Latitude
         - Longitude
-        - Lat Long
-        - Churn Score
       inference:
         input_path: data/interim/telecom_clean.csv
         output_path: models/predictions/mlp_optuna_predictions.csv

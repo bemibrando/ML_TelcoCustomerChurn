@@ -163,7 +163,11 @@ def run_optuna(
             y_reference=y_train,
         )
         best_pipeline.fit(X_train, y_train)
-        mlflow_sklearn.log_model(best_pipeline, artifact_path="best_model")
+        mlflow_sklearn.log_model(
+            best_pipeline,
+            artifact_path="best_model",
+            serialization_format=mlflow_sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
+        )
 
         best_yaml_path = _best_yaml_path(config_path, model_name)
         payload = _build_best_payload(
