@@ -245,7 +245,7 @@ Suggested in the EDA (section 19), not built yet:
 - [x] FastAPI app in `src/api/`
   - [x] `POST /predict` (batch of records) → `{churn_probability, churn_label}` + model and threshold
   - [ ] Return a `model_version` with each prediction
-  - [x] `GET /health`; [ ] `GET /model-info`
+  - [x] `GET /health`; [x] `GET /model/info`
 - [x] Pydantic request schema matching the data contract
 - [ ] Load the model from the registry at startup (loads `models/production/` today; phase 10)
 - [ ] Log every request/prediction (inputs, output, version, timestamp) for audit

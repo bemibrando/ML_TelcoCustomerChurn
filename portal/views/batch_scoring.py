@@ -37,17 +37,20 @@ from portal.lib.ui import (  # noqa: E402
     BAND_COLORS,
     RETENTION_RATE,
     require_health,
-    setup_page,
+    STATUS_COLORS,
+    get_client,
+    page_header,
     status_badge,
 )
 
 SAMPLE_PATH = Path(__file__).resolve().parents[1] / "samples" / "customers_sample.csv"
 
-client = setup_page("Batch scoring", ":material/upload_file:")
-st.title("Batch scoring")
-st.caption(
+client = get_client()
+page_header(
+    "Score",
+    "Batch scoring",
     "Upload a file of customers to score them all. If it includes the real outcome "
-    "(`Churn Value` or `Churn Label`), the page also shows how well the model did."
+    "(`Churn Value` or `Churn Label`), the page also shows how well the model did.",
 )
 health = require_health(client)
 threshold = float(health["threshold"])
@@ -246,7 +249,7 @@ with tabs[1]:
     melted = grouped.melt(id_vars=segment, value_vars=[c for c in ("flagged_share", "actual_churn_rate") if c in grouped],
                           var_name="measure", value_name="share")
     bars = px.bar(melted, x=segment, y="share", color="measure", barmode="group",
-                  color_discrete_map={"flagged_share": "#ef6c00", "actual_churn_rate": "#37474f"},
+                  color_discrete_map={"flagged_share": "#0f766e", "actual_churn_rate": "#14213d"},
                   labels={"measure": ""})
     bars.for_each_trace(lambda t: t.update(name={"flagged_share": "Flagged by model", "actual_churn_rate": "Actually churned"}[t.name]))
     bars.update_layout(height=340, yaxis_tickformat=".0%", yaxis_title=None, margin={"t": 20})
@@ -294,7 +297,7 @@ with tabs[2]:
         matrix_col.plotly_chart(heat, width="stretch")
         curve = threshold_curve(y, probability).melt(id_vars="threshold", var_name="metric", value_name="value")
         line = px.line(curve, x="threshold", y="value", color="metric",
-                       labels={"metric": ""}, color_discrete_map={"recall": "#2e7d32", "precision": "#1565c0", "contacted_share": "#ef6c00"})
+                       labels={"metric": ""}, color_discrete_map={"recall": "#0f766e", "precision": "#3b5b92", "contacted_share": "#ea8a2e"})
         line.for_each_trace(lambda t: t.update(name={"recall": "Recall", "precision": "Precision", "contacted_share": "Contacted"}[t.name]))
         line.add_vline(x=picked, line_dash="dot")
         line.update_layout(height=300, yaxis_tickformat=".0%", yaxis_title=None, margin={"t": 20})
@@ -323,7 +326,7 @@ with tabs[3]:
             features = pd.concat([features, pd.DataFrame([{"feature": "▶ predictions", "psi": report["prediction"]["psi"],
                                                             "status": report["prediction"]["status"]}])])
         chart = px.bar(features, x="psi", y="feature", orientation="h", color="status",
-                       color_discrete_map={"ok": "#2e7d32", "warning": "#f9a825", "drift": "#c62828"})
+                       color_discrete_map=STATUS_COLORS)
         chart.add_vline(x=0.1, line_dash="dot", line_color="#f9a825")
         chart.add_vline(x=0.25, line_dash="dot", line_color="#c62828")
         chart.update_layout(height=40 + 24 * len(features), yaxis_title=None, xaxis_title="PSI",

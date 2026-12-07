@@ -28,13 +28,15 @@ from portal.lib.ui import (  # noqa: E402
     RETENTION_RATE,
     probability_gauge,
     require_health,
-    setup_page,
+    get_client,
+    page_header,
 )
 
-client = setup_page("Predict", ":material/person_search:")
-st.title("Predict churn for one customer")
-st.caption(
-    "Fill in the customer, score it, and see which retention offers would lower the predicted risk."
+client = get_client()
+page_header(
+    "Score",
+    "Predict churn for one customer",
+    "Fill in the customer, score it, and see which retention offers would lower the predicted risk.",
 )
 health = require_health(client)
 threshold = float(health["threshold"])

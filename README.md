@@ -174,6 +174,7 @@ predictions configured in `config.yaml`.
 | Method | Route | Description |
 |---|---|---|
 | `GET` | `/health` | Checks that the API and the model are available |
+| `GET` | `/model/info` | What is served: inputs, hyperparameters, CV metrics, threshold economics, drift reference |
 | `POST` | `/predict` | Batch prediction: takes a list of customers, returns probability and label (`?track=false` keeps what-if calls out of drift monitoring) |
 | `GET` | `/metrics` | Prometheus metrics |
 | `GET` | `/monitoring/drift` | Latest drift check on recent requests (`?refresh=true` to recompute) |
@@ -234,6 +235,7 @@ operations portal:
 - **Batch scoring:** upload CSV/XLSX → validation → scores, segment charts, CSV export, accuracy
   with an adjustable threshold when the real outcome is present, and a drift check of the batch.
 - **Drift monitoring:** recent API traffic vs. the training data.
+- **Model:** CV metrics, the ROI threshold and its economics, inputs, hyperparameters, limitations.
 - **Drift simulator:** pick features, shift them (e.g. prices +20%, more month-to-month
   contracts) and see whether the detector catches it and how the model's decisions move.
 

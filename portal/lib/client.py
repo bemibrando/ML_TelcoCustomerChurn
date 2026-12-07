@@ -28,6 +28,9 @@ class ChurnApiClient:
     def health(self) -> dict[str, Any]:
         return self._get("/health")
 
+    def model_info(self) -> dict[str, Any]:
+        return self._get("/model/info")
+
     def predict(self, records: Sequence[dict[str, Any]], *, track: bool = True) -> dict[str, Any]:
         """Score records. `track=False` keeps what-if scenarios out of drift monitoring."""
         return self._post("/predict", {"records": list(records)}, track=track)

@@ -17,6 +17,7 @@ from src.api.metrics import (
     REQUEST_LATENCY,
     REQUESTS_TOTAL,
 )
+from src.api.model_info import build_model_info
 from src.api.monitoring import get_drift_monitor
 from src.api.predictor import get_predictor
 from src.monitoring.drift import compute_drift
@@ -97,6 +98,16 @@ def health():
         model_uri=predictor.model_uri,
         threshold=predictor.threshold,
     )
+
+
+@app.get("/model/info", tags=["Health"])
+def model_info():
+    """
+    What is served and how it was built: inputs, hyperparameters, cross-validation metrics
+    from the Optuna study, the ROI threshold optimisation and the drift reference.
+    """
+    predictor = get_predictor()
+    return build_model_info(predictor.settings)
 
 
 @app.post("/predict", response_model=BatchPredictResponse, tags=["Predict"])

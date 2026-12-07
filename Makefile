@@ -37,7 +37,7 @@ inference:
 
 # Streamlit front end at http://localhost:8501 (needs the API: make api)
 portal:
-	uv run --extra portal streamlit run portal/Home.py
+	uv run --extra portal streamlit run portal/app.py
 
 # Drift check on a batch file: make drift INPUT=data/new_batch.csv
 drift:

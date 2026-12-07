@@ -21,10 +21,15 @@ from portal.lib.schema import (  # noqa: E402
     validate_frame,
 )
 from portal.lib.simulate import CategoricalShift, NumericShift, apply_shifts, share_table  # noqa: E402
-from portal.lib.ui import require_health, setup_page, status_badge  # noqa: E402
+from portal.lib.ui import (  # noqa: E402
+    STATUS_COLORS,
+    get_client,
+    page_header,
+    require_health,
+    status_badge,
+)
 
 SAMPLE_PATH = Path(__file__).resolve().parents[1] / "samples" / "customers_sample.csv"
-STATUS_COLORS = {"ok": "#2e7d32", "warning": "#f9a825", "drift": "#c62828"}
 
 # Ready-made scenarios: {feature: settings}. Numeric: (scale %, add). Categorical: (target, share %).
 SCENARIOS: dict[str, dict[str, tuple]] = {
@@ -37,12 +42,13 @@ SCENARIOS: dict[str, dict[str, tuple]] = {
     "Ageing base: 40% of others become senior citizens": {"Senior Citizen": ("Yes", 40)},
 }
 
-client = setup_page("Drift simulator", ":material/science:")
-st.title("Drift simulator")
-st.caption(
+client = get_client()
+page_header(
+    "Monitor",
+    "Drift simulator",
     "Choose features, shift them the way the customer base might change, and check whether the "
     "drift detector notices and how the model's decisions move. Nothing is added to live "
-    "monitoring unless you send the batch at the end."
+    "monitoring unless you send the batch at the end.",
 )
 health = require_health(client)
 threshold = float(health["threshold"])
@@ -266,4 +272,4 @@ if st.button(f"Send {len(result['shifted']):,} shifted customers to the API", ic
         st.error(describe_error(exc))
     else:
         st.success("Sent. Open the Drift monitoring page to see the live window.", icon=":material/check:")
-        st.page_link("pages/3_Drift_Monitoring.py", label="Drift monitoring", icon=":material/monitoring:")
+        st.page_link("views/drift_monitoring.py", label="Drift monitoring", icon=":material/monitoring:")

@@ -12,14 +12,22 @@ import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from portal.lib.client import describe_error  # noqa: E402
-from portal.lib.ui import GRAFANA_URL, require_health, setup_page, status_badge  # noqa: E402
+from portal.lib.ui import (  # noqa: E402
+    GRAFANA_URL,
+    STATUS_COLORS,
+    get_client,
+    page_header,
+    require_health,
+    status_badge,
+)
 
-client = setup_page("Drift monitoring", ":material/monitoring:")
-st.title("Drift monitoring")
-st.caption(
+client = get_client()
+page_header(
+    "Monitor",
+    "Drift monitoring",
     "Every customer the API scores goes into a rolling window (the latest 1,000 by default). "
     "The window is compared with the training data: if today's customers look different, the "
-    "model's numbers may no longer hold."
+    "model's numbers may no longer hold.",
 )
 require_health(client)
 
@@ -81,7 +89,7 @@ features = pd.DataFrame(rows).sort_values("psi", ascending=False)
 
 left, right = st.columns([3, 2], gap="large")
 chart = px.bar(features.sort_values("psi"), x="psi", y="feature", orientation="h", color="status",
-               color_discrete_map={"ok": "#2e7d32", "warning": "#f9a825", "drift": "#c62828"})
+               color_discrete_map=STATUS_COLORS)
 chart.add_vline(x=0.1, line_dash="dot", line_color="#f9a825", annotation_text="0.1")
 chart.add_vline(x=0.25, line_dash="dot", line_color="#c62828", annotation_text="0.25")
 chart.update_layout(height=520, yaxis_title=None, xaxis_title="PSI vs. training data", margin={"t": 30},

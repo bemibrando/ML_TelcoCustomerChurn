@@ -14,7 +14,9 @@ make portal    # terminal 2: portal at http://localhost:8501
 ```
 
 Windows without `make`: `python tasks.py api` and `python tasks.py portal` (after
-`uv sync --extra portal`).
+`uv sync --extra portal`). The entry point is `portal/app.py`.
+
+![Overview](../docs/images/portal_overview.jpg)
 
 ### Docker
 
@@ -39,12 +41,16 @@ The last two match the assumptions used to choose the decision threshold
 
 ## Pages
 
+Grouped in the sidebar: **Overview**; **Score** (Predict, Batch scoring); **Monitor** (Drift
+monitoring, Drift simulator); **About** (Model).
+
 | Page | What it does |
 |---|---|
-| **Home** | API status, model, decision threshold, latest drift status, links to the pages |
+| **Overview** | Live status (API, model, threshold, drift), the model at a glance (CV PR-AUC and ROC-AUC, recall at the threshold, campaign ROI), how the system fits together, links to every page |
 | **Predict** | Fill in one customer (or paste a spreadsheet row) → churn probability gauge, flag/no-flag decision, risk band, campaign economics when CLTV is given, and **retention levers** |
 | **Batch scoring** | Upload CSV/XLSX → column matching and per-cell validation → scoring in chunks → customer table with risk bands and CSV export, segment charts, **accuracy** with an adjustable threshold when the real outcome is included, and a **drift check** of the batch |
 | **Drift monitoring** | The API's rolling window of recent traffic vs. the training data: status, PSI per feature and for predictions, the biggest change per feature, "recompute now" |
+| **Model** | From `GET /model/info`: cross-validated metrics, the threshold decision with its confusion matrix and campaign economics (waterfall), inputs, engineered and excluded features, pipeline and hyperparameters, known limitations |
 | **Drift simulator** | Pick features and shift them (numbers by % or a constant, categories by moving a share of customers to a value), or start from a preset scenario → drift status before/after, which shifts were caught, side effects, and how the share flagged for the campaign moves; optionally send the shifted batch to live monitoring |
 
 ### Retention levers
@@ -99,8 +105,10 @@ tenure × monthly charges. The shift logic is in `lib/simulate.py`.
 
 | Path | Role |
 |---|---|
-| `Home.py`, `pages/` | Streamlit pages |
-| `lib/ui.py` | Page setup, sidebar, cached API client, gauge and badges |
+| `app.py` | Entry point: page config, sidebar, grouped navigation (`st.navigation`) |
+| `views/` | One file per page |
+| `../.streamlit/config.toml` | Theme: palette, Inter and Space Grotesk, dark sidebar, chart colours |
+| `lib/ui.py` | Settings, cached API client, page header, Plotly template, gauge and badges |
 | `lib/client.py` | `ChurnApiClient` (health, predict, chunked batch, drift) and error messages |
 | `lib/schema.py` | Field definitions, column matching, validation, service dependencies |
 | `lib/insights.py` | Risk bands, retention levers, campaign economics, recall/precision, ROC-AUC, PR-AUC |

@@ -189,3 +189,11 @@ def test_predict_with_track_false_skips_drift_monitoring():
     response = client.post("/predict", params={"track": "false"}, json={"records": [_SAMPLE_RECORD]})
     assert response.status_code == 200
     assert _MONITOR.observed == []
+
+
+def test_model_info_endpoint(monkeypatch):
+    monkeypatch.setattr(_DummyPredictor, "settings", "settings", raising=False)
+    monkeypatch.setattr("src.api.main.build_model_info", lambda settings: {"model": "MLP Optuna", "seen": settings})
+    response = client.get("/model/info")
+    assert response.status_code == 200
+    assert response.json() == {"model": "MLP Optuna", "seen": "settings"}
