@@ -17,7 +17,7 @@ each phase. Update the checkboxes as work progresses.
 | 8  | Model Selection                    | 🟡     | `notebooks/03_mvp_model.ipynb`, `docs/model_card.md` (v2.0, no `Churn Score`) |
 | 9  | CI/CD                              | 🟡     | `.github/workflows/ci.yml` (lint, tests, image to GHCR); no model check or deploy |
 | 10 | Model Registry                     | 🟡     | MLflow runs + `run_id` in config; no registry aliases |
-| 11 | Deploy                             | 🟡     | FastAPI + Docker Compose; no cloud target         |
+| 11 | Deploy                             | 🟡     | FastAPI + Streamlit portal + Docker Compose; no cloud target |
 | 12 | Monitoring                         | 🟡     | Prometheus + Grafana + alerts + data/prediction drift; no performance monitoring |
 | 13 | Drift & Retraining                 | ⬜     | Retraining pipeline + trigger rules               |
 
@@ -238,21 +238,23 @@ Suggested in the EDA (section 19), not built yet:
 
 ---
 
-## 11. Deploy ⬜
+## 11. Deploy 🟡
 
 **Goal:** serve churn predictions to the CRM over a REST API.
 
-- [ ] FastAPI app in `src/telco_churn/api/`
-  - [ ] `POST /predict` → `{churn_probability, churn_label, threshold, model_version}`
-  - [ ] `POST /predict/batch` for CRM batch scoring
-  - [ ] `GET /health` and `GET /model-info`
-- [ ] Pydantic request schema matching the data contract
-- [ ] Load the model from the registry at startup
-- [ ] Log every request/prediction (inputs, output, version, timestamp) for monitoring
-- [ ] API Docker image + `docker-compose` service (API + MLflow)
-- [ ] API tests (`TestClient`): valid request, invalid request, response format
+- [x] FastAPI app in `src/api/`
+  - [x] `POST /predict` (batch of records) → `{churn_probability, churn_label}` + model and threshold
+  - [ ] Return a `model_version` with each prediction
+  - [x] `GET /health`; [ ] `GET /model-info`
+- [x] Pydantic request schema matching the data contract
+- [ ] Load the model from the registry at startup (loads `models/production/` today; phase 10)
+- [ ] Log every request/prediction (inputs, output, version, timestamp) for audit
+- [x] API Docker image + `docker-compose` services (API, MLflow, portal, Prometheus, Grafana)
+- [x] API tests (`TestClient`): valid request, invalid request, response format
+- [x] Front end: Streamlit portal (`portal/`) for single and batch scoring and drift monitoring
+- [ ] Deploy to a hosted environment
 - [ ] Choose a deployment target (Render, Railway, Cloud Run, Azure Container Apps, ...)
-- [ ] Document the activation rule for the CRM: churn probability > 0.7 → retention action
+- [ ] Document the activation rule for the CRM: churn probability ≥ the production threshold (0.21, chosen by campaign ROI) → retention action
 
 **Done when:** `curl` to the deployed `/predict` returns a probability from the champion model.
 

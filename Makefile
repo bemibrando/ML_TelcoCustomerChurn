@@ -1,4 +1,4 @@
-.PHONY: env data lint format test ci drift drift-simulate experiment setup train inference api mlflow notebook \
+.PHONY: env data lint format test ci drift drift-simulate portal compose-portal experiment setup train inference api mlflow notebook \
         compose-build compose-up compose-experiment compose-setup compose-optuna compose-train compose-down compose-monitoring compose-full
 
 env:
@@ -34,6 +34,10 @@ test:
 
 inference:
 	uv run python run_inference.py
+
+# Streamlit front end at http://localhost:8501 (needs the API: make api)
+portal:
+	uv run --extra portal streamlit run portal/Home.py
 
 # Drift check on a batch file: make drift INPUT=data/new_batch.csv
 drift:
@@ -82,4 +86,7 @@ compose-monitoring:
 	docker compose up -d prometheus grafana
 
 compose-full:
-	docker compose up -d mlflow api prometheus grafana
+	docker compose up -d mlflow api portal prometheus grafana
+
+compose-portal:
+	docker compose up -d api portal

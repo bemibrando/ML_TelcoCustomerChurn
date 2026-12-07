@@ -6,8 +6,10 @@ End-to-end machine learning pipeline to predict customer churn at a telecom oper
 
 The project covers EDA, feature engineering, model experimentation (Logistic Regression, XGBoost
 and a PyTorch MLP tuned with Optuna), experiment tracking with MLflow, an economic (ROI-based)
-threshold choice, a batch inference API with FastAPI, monitoring with Prometheus + Grafana, and
-containerisation with Docker.
+threshold choice, a batch inference API with FastAPI, a Streamlit front end, monitoring and drift
+detection with Prometheus + Grafana, CI/CD with GitHub Actions, and containerisation with Docker.
+
+![Churn Portal: retention levers for one customer](docs/images/portal_retention_levers.jpg)
 
 - **Project plan and status:** [docs/ROADMAP.md](docs/ROADMAP.md)
 - **Problem framing:** [ML Canvas](docs/ml_canvas.html) · **Model:** [Model Card](docs/model_card.md)
@@ -62,12 +64,13 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
    make setup    # experiment suites -> Optuna -> materialize models/production/
    ```
 
-4. Serve the API, locally or with Docker:
+4. Serve the API and the front end, locally or with Docker:
 
    ```bash
    make api                                  # http://localhost:8000/docs
+   make portal                               # second terminal: http://localhost:8501
    # or
-   make compose-build && make compose-full   # MLflow + API + Prometheus + Grafana
+   make compose-build && make compose-full   # MLflow + API + portal + Prometheus + Grafana
    ```
 
 > **Why is a `run_id` stored in `config/config.yaml`?** The production model is tracked by MLflow:
@@ -88,18 +91,21 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 | `make drift` | Drift check on a batch (`INPUT=path.csv`; default: interim data) |
 | `make drift-simulate` | Run the drift detector on simulated shifts of the holdout |
 | `make api` | Start the FastAPI app at http://localhost:8000 |
+| `make portal` | Start the Streamlit front end at http://localhost:8501 (needs the API) |
 | `make mlflow` | Start the MLflow UI at http://localhost:5000 |
 | `make notebook` | Start JupyterLab |
 | `make lint` / `make format` | Ruff / Ruff + Black |
 | `make test` | Run the test suite |
 | `make ci` | Run the same checks as CI (locked install, lint, tests) |
-| `make compose-full` | MLflow + API + Prometheus + Grafana in Docker |
+| `make compose-full` | MLflow + API + portal + Prometheus + Grafana in Docker |
+| `make compose-portal` | API + portal in Docker |
 | `make compose-down` | Stop the Docker stack |
 
 ### Interfaces
 
 | Service | URL | Credentials |
 |---|---|---|
+| Churn Portal (front end) | http://localhost:8501 | — |
 | API (Swagger) | http://localhost:8000/docs | — |
 | API metrics | http://localhost:8000/metrics | — |
 | MLflow UI | http://localhost:5000 | — |
@@ -120,6 +126,7 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 ├── docs/                      # roadmap, ML canvas, model card, EDA, KPIs, plans
 ├── models/production/         # materialized production model (generated)
 ├── monitoring/                # Prometheus config + alerts, Grafana dashboards
+├── portal/                    # Streamlit front end (HTTP client of the API)
 ├── notebooks/
 │   ├── 01_exploratory_data_analysis.ipynb
 │   ├── 02_experimentation.ipynb   # baselines, FE rounds, feature selection, tuning
@@ -167,9 +174,10 @@ predictions configured in `config.yaml`.
 | Method | Route | Description |
 |---|---|---|
 | `GET` | `/health` | Checks that the API and the model are available |
-| `POST` | `/predict` | Batch prediction: takes a list of customers, returns probability and label |
+| `POST` | `/predict` | Batch prediction: takes a list of customers, returns probability and label (`?track=false` keeps what-if calls out of drift monitoring) |
 | `GET` | `/metrics` | Prometheus metrics |
 | `GET` | `/monitoring/drift` | Latest drift check on recent requests (`?refresh=true` to recompute) |
+| `POST` | `/monitoring/drift/check` | Drift check for a given batch, without adding it to the live window |
 
 Every request is validated by Pydantic v2 (HTTP **422** on error). Numeric fields
 (`Tenure Months`, `Monthly Charges`, `Total Charges`) must be `>= 0`; `CLTV` is optional
@@ -215,7 +223,21 @@ every 15 s, alert rules live in `monitoring/alerts.yml`, and Grafana provisions 
 "Churn API — Monitoring" dashboard automatically. See
 [docs/monitoring_plan.md](docs/monitoring_plan.md).
 
-### 6. Drift detection
+### 6. Front end (Churn Portal)
+
+`portal/` is a Streamlit app that uses the API over HTTP, in the style of a lightweight
+operations portal:
+
+- **Predict:** one customer → probability gauge, flag decision, risk band, campaign economics
+  and *retention levers* (what-if offers such as a one-year contract or automatic payment,
+  scored by the model).
+- **Batch scoring:** upload CSV/XLSX → validation → scores, segment charts, CSV export, accuracy
+  with an adjustable threshold when the real outcome is present, and a drift check of the batch.
+- **Drift monitoring:** recent API traffic vs. the training data.
+
+Details and settings: [portal/README.md](portal/README.md).
+
+### 7. Drift detection
 
 `make train` saves a reference profile of the training inputs and predictions. Every batch the
 API scores feeds a rolling window that is compared with it using PSI (and chi-square for

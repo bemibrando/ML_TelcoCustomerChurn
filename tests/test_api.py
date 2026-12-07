@@ -158,3 +158,34 @@ def test_drift_endpoint_returns_latest_report():
 
     refreshed = client.get("/monitoring/drift", params={"refresh": True}).json()
     assert refreshed["report"] == {"status": "ok", "n_rows": 1}
+
+
+def test_drift_check_scores_the_batch_without_touching_the_window(monkeypatch):
+    seen = {}
+
+    def fake_compute_drift(profile, frame, probabilities, thresholds):
+        seen.update(rows=len(frame), probabilities=list(probabilities))
+        return {"status": "ok"}
+
+    _MONITOR.profile = {"features": {}}
+    _MONITOR.thresholds = None
+    monkeypatch.setattr("src.api.main.compute_drift", fake_compute_drift)
+
+    response = client.post("/monitoring/drift/check", json={"records": [_SAMPLE_RECORD] * 3})
+
+    assert response.status_code == 200
+    assert response.json()["report"] == {"status": "ok"}
+    assert seen == {"rows": 3, "probabilities": [0.82, 0.82, 0.82]}
+    assert _MONITOR.observed == []
+
+
+def test_drift_check_when_monitoring_is_off():
+    _MONITOR.enabled = False
+    response = client.post("/monitoring/drift/check", json={"records": [_SAMPLE_RECORD]})
+    assert response.json() == {"enabled": False, "window_records": 0, "report": None}
+
+
+def test_predict_with_track_false_skips_drift_monitoring():
+    response = client.post("/predict", params={"track": "false"}, json={"records": [_SAMPLE_RECORD]})
+    assert response.status_code == 200
+    assert _MONITOR.observed == []

@@ -1,0 +1,87 @@
+# Churn Portal (`portal/`)
+
+A Streamlit front end for the [Churn Prediction API](../README.md#4-api). It talks to the API
+**only over HTTP** (`httpx`): it never imports `src/` or loads the model, and it runs as its own
+process or container.
+
+## Run it
+
+### Local
+
+```bash
+make api       # terminal 1: API at http://localhost:8000
+make portal    # terminal 2: portal at http://localhost:8501
+```
+
+Windows without `make`: `python tasks.py api` and `python tasks.py portal` (after
+`uv sync --extra portal`).
+
+### Docker
+
+```bash
+make compose-build
+make compose-portal   # api + portal
+make compose-full     # mlflow + api + portal + prometheus + grafana
+```
+
+### Settings (environment variables)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORTAL_API_BASE_URL` | `http://localhost:8000` | Where the portal calls the API (`http://api:8000` in Docker) |
+| `PORTAL_API_PUBLIC_URL` | same as above | API address for links shown to the user |
+| `PORTAL_GRAFANA_URL` | `http://localhost:3000` | Link to the Grafana dashboards |
+| `PORTAL_ACTIVATION_COST` | `50` | Cost of one retention contact (campaign economics) |
+| `PORTAL_RETENTION_RATE` | `0.10` | Share of contacted churners who stay |
+
+The last two match the assumptions used to choose the decision threshold
+(`config/best_mlp_threshold_params.yaml` → `evaluation`).
+
+## Pages
+
+| Page | What it does |
+|---|---|
+| **Home** | API status, model, decision threshold, latest drift status, links to the pages |
+| **Predict** | Fill in one customer (or paste a spreadsheet row) → churn probability gauge, flag/no-flag decision, risk band, campaign economics when CLTV is given, and **retention levers** |
+| **Batch scoring** | Upload CSV/XLSX → column matching and per-cell validation → scoring in chunks → customer table with risk bands and CSV export, segment charts, **accuracy** with an adjustable threshold when the real outcome is included, and a **drift check** of the batch |
+| **Drift monitoring** | The API's rolling window of recent traffic vs. the training data: status, PSI per feature and for predictions, the biggest change per feature, "recompute now" |
+
+### Retention levers
+
+For a scored customer, the Predict page builds what-if variants that a retention team could
+offer: a one- or two-year contract, automatic payment, tech support, online security, both, or a
+10% discount. Each changes one thing; the model scores them and the page shows which offer moves
+the risk most. This is how the **model** responds, not a measured causal effect: validate offers
+with a controlled campaign.
+
+![Retention levers](../docs/images/portal_retention_levers.jpg)
+
+What-if variants are sent with `POST /predict?track=false`, so they do not enter drift monitoring.
+Only the real customer does.
+
+### Batch files
+
+- Columns are matched by name ignoring case, spaces and underscores (`tenure_months` =
+  `Tenure Months`). Files without a header can be named with the "column order" field.
+- Required: the 19 model inputs (see the page's "Required columns" panel). Optional:
+  `CustomerID`, `CLTV`, and the real outcome as `Churn Value` (0/1) or `Churn Label` (Yes/No).
+- Blank `Total Charges` (brand-new customers in the IBM file) count as 0. Invalid cells are
+  listed by row and column, and those rows are skipped.
+- `portal/samples/customers_sample.csv` holds 200 held-out IBM customers with their outcome.
+  The served model was refitted on all customers, so accuracy on this sample is **in-sample**;
+  the page says so.
+
+![Batch accuracy](../docs/images/portal_batch_accuracy.jpg)
+
+## Code layout
+
+| Path | Role |
+|---|---|
+| `Home.py`, `pages/` | Streamlit pages |
+| `lib/ui.py` | Page setup, sidebar, cached API client, gauge and badges |
+| `lib/client.py` | `ChurnApiClient` (health, predict, chunked batch, drift) and error messages |
+| `lib/schema.py` | Field definitions, column matching, validation, service dependencies |
+| `lib/insights.py` | Risk bands, retention levers, campaign economics, recall/precision, ROC-AUC, PR-AUC |
+
+`lib/` does not import Streamlit, so it is unit-tested in CI (`tests/test_portal.py`); ROC-AUC and
+PR-AUC are checked against scikit-learn.

@@ -17,3 +17,5 @@ reports
 docs
 tests
 scripts
+portal
+.streamlit

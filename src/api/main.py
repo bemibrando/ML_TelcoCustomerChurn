@@ -19,6 +19,7 @@ from src.api.metrics import (
 )
 from src.api.monitoring import get_drift_monitor
 from src.api.predictor import get_predictor
+from src.monitoring.drift import compute_drift
 from src.api.schemas import (
     BatchPredictRequest,
     BatchPredictResponse,
@@ -99,7 +100,14 @@ def health():
 
 
 @app.post("/predict", response_model=BatchPredictResponse, tags=["Predict"])
-def predict_batch(body: BatchPredictRequest):
+def predict_batch(
+    body: BatchPredictRequest,
+    track: bool = Query(
+        True,
+        description="Feed this batch to drift monitoring. Set false for what-if or test "
+        "scenarios that are not real customers.",
+    ),
+):
     """
     Batch churn prediction.
 
@@ -139,7 +147,8 @@ def predict_batch(body: BatchPredictRequest):
         ).inc()
         raise
     
-    _observe_drift(predictor, body.records, probabilities)
+    if track:
+        _observe_drift(predictor, body.records, probabilities)
 
     return BatchPredictResponse(
         model=predictor.model_name,
@@ -173,6 +182,33 @@ def drift_status(
     report = monitor.check() if (refresh and monitor.enabled) else monitor.last_report
     return DriftStatusResponse(
         enabled=monitor.enabled,
+        window_records=monitor.window_count,
+        report=report,
+    )
+
+
+@app.post("/monitoring/drift/check", response_model=DriftStatusResponse, tags=["Monitoring"])
+def drift_check_batch(body: BatchPredictRequest):
+    """
+    Drift check for a given batch of customers, without adding it to the live window.
+
+    Scores the batch and compares its inputs and probabilities with the training reference
+    profile. Batches below `min_samples` rows report `insufficient_data`.
+    """
+    monitor = get_drift_monitor()
+    if not monitor.enabled:
+        return DriftStatusResponse(enabled=False, window_records=0, report=None)
+
+    predictor = get_predictor()
+    predictions = predictor.predict_batch(body.records)
+    report = compute_drift(
+        monitor.profile,
+        predictor.records_to_frame(body.records),
+        [prediction.churn_probability for prediction in predictions],
+        monitor.thresholds,
+    )
+    return DriftStatusResponse(
+        enabled=True,
         window_records=monitor.window_count,
         report=report,
     )

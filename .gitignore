@@ -38,6 +38,7 @@ env/
 /data/external/*
 !/data/external/.gitkeep
 *.csv
+!portal/samples/*.csv
 *.tsv
 *.xlsx
 *.dat

@@ -49,6 +49,10 @@ dev = [
     "pre-commit>=3.0.0",
     "playwright>=1.40.0",
 ]
+# Streamlit front end (portal/); its container installs portal/requirements.txt instead.
+portal = [
+    "streamlit>=1.38",
+]
 
 # On Linux (CI, Docker) install the CPU-only torch build instead of the multi-GB CUDA one.
 [[tool.uv.index]]
