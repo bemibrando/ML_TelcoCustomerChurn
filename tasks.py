@@ -24,6 +24,8 @@ TASKS = {
     "lint": [PY, "-m", "ruff", "check", "."],
     "test": [PY, "-m", "pytest", "tests/", "-v"],
     "train": [PY, "run_train.py"],
+    "experiments": [PY, "run_setup.py"],
+    "data": [PY, "-m", "src.data.make_dataset"],
     "inference": [PY, "run_inference.py"],
     "drift": [PY, "-m", "src.monitoring.run_drift_check"],
     "models": [PY, "-m", "src.models.registry", "list"],

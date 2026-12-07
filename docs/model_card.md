@@ -21,7 +21,7 @@ now raises an error instead of being filled silently. The comparison is reproduc
 The v1.1 analysis was consolidated in [03_mvp_model.ipynb](../notebooks/03_mvp_model.ipynb);
 that notebook still reflects v1.1 and needs a re-run.
 
-> Run IDs are environment-specific. Run `make setup` (or the Optuna → threshold → `make train`
+> Run IDs are environment-specific. Run `make experiments` (or the Optuna → threshold → `make train`
 > chain) to produce your own runs.
 
 ---

@@ -45,23 +45,25 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 ## Quick start
 
 > **Prerequisites:** Python 3.11+, [`uv`](https://docs.astral.sh/uv/), `make` (Windows: `choco
-> install make` or Git Bash, or use `python tasks.py <target>`), and Docker Desktop for the
-> container stack.
+> install make` or Git Bash, or use `python tasks.py <target>`), Docker Desktop for the container
+> stack, and a Kaggle API token at `~/.kaggle/kaggle.json` (Kaggle → Settings → API → *Create New
+> Token*), used only to download the dataset.
 
-1. Put the raw data in `data/raw/Telco_customer_churn.xlsx`
-   (Kaggle: [`yeanzc/telco-customer-churn-ibm-dataset`](https://www.kaggle.com/datasets/yeanzc/telco-customer-churn-ibm-dataset)).
-2. Create the environment and build the clean dataset:
+1. First run: install the environment, download the dataset and build the clean dataset:
 
    ```bash
-   make env    # uv sync --extra dev
-   make data   # data/raw -> data/interim/telecom_clean.csv
+   make setup   # = make env + make data
    ```
 
-3. Run the experiments, tuning and production-model materialization:
+   `make data` downloads [`yeanzc/telco-customer-churn-ibm-dataset`](https://www.kaggle.com/datasets/yeanzc/telco-customer-churn-ibm-dataset)
+   into `data/raw/` (skipped if the file is already there) and builds
+   `data/interim/telecom_clean.csv`. Run `make` or `make help` to list every command.
+
+2. Run the experiments, tuning and production-model materialization:
 
    ```bash
-   make mlflow   # in a separate terminal: MLflow UI at http://localhost:5000
-   make setup    # experiment suites -> Optuna -> materialize models/production/
+   make mlflow        # in a separate terminal: MLflow UI at http://localhost:5000
+   make experiments   # experiment suites -> Optuna -> materialize models/production/
    ```
 
 4. Serve the API and the front end, locally or with Docker:
@@ -75,16 +77,17 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 
 > **Why is a `run_id` stored in `config/config.yaml`?** The production model is tracked by MLflow:
 > the `run_id` points to the exact run that produced it. A freshly cloned repository has a
-> `run_id` from another environment that does not exist in your local MLflow. Run `make setup` to
-> create and register your own run; it updates `config.yaml` for you.
+> `run_id` from another environment that does not exist in your local MLflow. Run `make experiments`
+> to create and register your own run; it updates `config.yaml` for you.
 
 ### All commands
 
 | Command | What it does |
 |---|---|
 | `make env` | Create the virtual environment (`uv sync --extra dev`) |
-| `make data` | Build `data/interim/telecom_clean.csv` from the raw Excel file |
-| `make setup` | Run every experiment suite and Optuna study, then materialize the production model |
+| `make setup` | First run: `make env` + `make data` |
+| `make data` | Download the dataset from Kaggle if missing, then build `data/interim/telecom_clean.csv` |
+| `make experiments` | Run every experiment suite and Optuna study, then materialize the production model |
 | `make experiment` | Run a single experiment (`src.experimentation.run_experiment`) |
 | `make train` | Train the production MLP and register it as a new version (first one is served) |
 | `make models` / `make promote VERSION=n` / `make rollback` | List, serve or roll back model versions |
@@ -94,7 +97,8 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 | `make api` | Start the FastAPI app at http://localhost:8000 |
 | `make portal` | Start the Streamlit front end at http://localhost:8501 (needs the API) |
 | `make mlflow` | Start the MLflow UI at http://localhost:5000 |
-| `make notebook` | Start JupyterLab |
+| `make notebook` / `make jupyter` | Start JupyterLab |
+| `make shell` | Bash shell in the dev container |
 | `make lint` / `make format` | Ruff / Ruff + Black |
 | `make test` | Run the test suite |
 | `make ci` | Run the same checks as CI (locked install, lint, tests) |
@@ -153,7 +157,7 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 
 ### 1. Experimentation
 
-`make setup` runs the experiment suites (base and all-features, for MLP, Logistic Regression and
+`make experiments` runs the experiment suites (base and all-features, for MLP, Logistic Regression and
 XGBoost), the Optuna studies, and then picks the best MLflow run and materializes it. For
 interactive work, use the notebooks (start `make mlflow` first). The methodology is described in
 [docs/experimentation.md](docs/experimentation.md) and [docs/exp_doc.md](docs/exp_doc.md); the
@@ -312,7 +316,7 @@ inside the stack.
 ## Troubleshooting
 
 - **`run_id` not found in MLflow:** the `run_id` in `config/config.yaml` comes from another
-  environment. Run `make setup`.
+  environment. Run `make experiments`.
 - **Virtual environment not active:** `run_setup.py` and `run_inference.py` check for it. Use
   `uv run ...` (all `make` targets already do).
 - **`UnicodeEncodeError` on Windows:** set `PYTHONIOENCODING=utf-8`

@@ -228,7 +228,7 @@ MLflow is used for:
 **Retraining pipeline:**
 ```bash
 # Run the experiments + tuning and materialize the best model
-make setup
+make experiments
 
 # Or retrain from the approved hyperparameters only
 make train

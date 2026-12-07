@@ -8,6 +8,8 @@ services:
       - "8888:8888"
     volumes:
       - .:/app
+      # Kaggle API credentials (kaggle.json) for `make data`, read-only
+      - ~/.kaggle:/root/.kaggle:ro
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
     networks:

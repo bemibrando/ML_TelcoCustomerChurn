@@ -78,7 +78,7 @@ telco-customer-churn/
 - [x] Sanity checks: types, nulls, `Total Charges` stored as text
 - [ ] Write `docs/data_discovery.md`: source, licence, row count, granularity (1 row = 1 customer),
       snapshot date, refresh frequency in production
-- [ ] Script the download (`kaggle` CLI) so `data/raw/` can be rebuilt from scratch
+- [x] Script the download (`kaggle` CLI) so `data/raw/` can be rebuilt from scratch — `make data`
 - [ ] **Leakage audit**: classify every column as *available at prediction time* or not.
       Candidates to drop: `Churn Label`, `Churn Score`, `Churn Reason`, `CLTV` (to be confirmed)
 - [ ] Note PII and identifiers (`CustomerID`, `Lat Long`, `Zip Code`) and how they are handled
@@ -314,7 +314,7 @@ so serving keeps working when MLflow is down. The served folder carries its vers
 3. ~~**No CI workflow yet.**~~ Added `.github/workflows/ci.yml`. `ruff` is pinned to the classic
    rules (`E4`, `E7`, `E9`, `F`); newer ruff defaults would report ~100 style issues (import
    order, typing syntax) inherited from the original code, which can be cleaned up later.
-4. **Model-card run IDs** come from the original environment; regenerate them with `make setup`.
+4. **Model-card run IDs** come from the original environment; regenerate them with `make experiments`.
 
 ### Before the port
 
