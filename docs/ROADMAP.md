@@ -71,7 +71,7 @@ telco-customer-churn/
 - [x] Sanity checks: types, nulls, `Total Charges` stored as text
 - [ ] Write `docs/data_discovery.md`: source, licence, row count, granularity (1 row = 1 customer),
       snapshot date, refresh frequency in production
-- [ ] Script the download (`kaggle` CLI) so `data/raw/` can be rebuilt from scratch
+- [x] Script the download (`kaggle` CLI) so `data/raw/` can be rebuilt from scratch — `make data`
 - [ ] **Leakage audit**: classify every column as *available at prediction time* or not.
       Candidates to drop: `Churn Label`, `Churn Score`, `Churn Reason`, `CLTV` (to be confirmed)
 - [ ] Note PII and identifiers (`CustomerID`, `Lat Long`, `Zip Code`) and how they are handled
@@ -291,10 +291,10 @@ Fix these before or during phases 4–8:
 3. **Undersampling throws data away** — with ~7k rows, prefer class weights / cost-sensitive loss
    (matches the canvas plan) and compare.
 4. **`Churn Score` and `CLTV`** — flagged in the EDA as possible leakage; confirm before use.
-5. **Dockerfile `CMD`** — starts with `--ip=...` but no `jupyter` command, so the container would
+5. ~~**Dockerfile `CMD`**~~ ✅ fixed (now `jupyter lab ...`) — started with `--ip=...` but no `jupyter` command, so the container would
    fail without the `sleep infinity` override in `docker-compose.yml`.
 6. **Notebook outputs are cleared** — not yet confirmed that it runs end to end.
-7. **No README** — add an overview, setup instructions, and a link to this roadmap.
+7. ~~**No README**~~ ✅ added `README.md` with `make setup` instructions — add an overview, setup instructions, and a link to this roadmap.
 
 ---
 
