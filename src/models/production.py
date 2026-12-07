@@ -94,6 +94,7 @@ class ProductionModelSettings:
     input_path: Path
     output_path: Path
     target_column: str | None
+    reference_profile_path: Path | None = None
 
 
 def _normalize_column_list(columns: Sequence[str]) -> tuple[str, ...]:
@@ -147,6 +148,11 @@ def load_production_settings(
         input_path=Path(workspace_root) / inference_cfg["input_path"],
         output_path=Path(workspace_root) / inference_cfg["output_path"],
         target_column=inference_cfg.get("target_column"),
+        reference_profile_path=Path(workspace_root)
+        / local_cfg.get(
+            "reference_profile_path",
+            str(Path(model_cfg["model_path"]).parent / "reference_profile.json"),
+        ),
     )
 
 

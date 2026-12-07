@@ -2,7 +2,7 @@
 
 import time
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -17,8 +17,14 @@ from src.api.metrics import (
     REQUEST_LATENCY,
     REQUESTS_TOTAL,
 )
+from src.api.monitoring import get_drift_monitor
 from src.api.predictor import get_predictor
-from src.api.schemas import BatchPredictRequest, BatchPredictResponse, HealthResponse
+from src.api.schemas import (
+    BatchPredictRequest,
+    BatchPredictResponse,
+    DriftStatusResponse,
+    HealthResponse,
+)
 from src.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -133,9 +139,40 @@ def predict_batch(body: BatchPredictRequest):
         ).inc()
         raise
     
+    _observe_drift(predictor, body.records, probabilities)
+
     return BatchPredictResponse(
         model=predictor.model_name,
         threshold=predictor.threshold,
         n_records=len(body.records),
         predictions=predictions,
+    )
+
+
+def _observe_drift(predictor, records, probabilities) -> None:
+    """Feed scored records to the drift monitor; never fail the request."""
+    try:
+        monitor = get_drift_monitor()
+        if monitor.enabled:
+            monitor.observe(predictor.records_to_frame(records), probabilities)
+    except Exception:  # noqa: BLE001 - monitoring must not break predictions
+        logger.exception("Could not record the batch for drift monitoring")
+
+
+@app.get("/monitoring/drift", response_model=DriftStatusResponse, tags=["Monitoring"])
+def drift_status(
+    refresh: bool = Query(False, description="Recompute drift on the current window now."),
+):
+    """
+    Latest data-drift check for the records scored by this API instance.
+
+    Inputs and probabilities are compared with the training reference profile using PSI
+    (and chi-square for categorical inputs) over a rolling window of recent records.
+    """
+    monitor = get_drift_monitor()
+    report = monitor.check() if (refresh and monitor.enabled) else monitor.last_report
+    return DriftStatusResponse(
+        enabled=monitor.enabled,
+        window_records=monitor.window_count,
+        report=report,
     )

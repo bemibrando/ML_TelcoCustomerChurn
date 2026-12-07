@@ -85,6 +85,8 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 | `make experiment` | Run a single experiment (`src.experimentation.run_experiment`) |
 | `make train` | Train the production MLP from `config/best_params.yaml` and materialize it |
 | `make inference` | Score the interim data with the production model |
+| `make drift` | Drift check on a batch (`INPUT=path.csv`; default: interim data) |
+| `make drift-simulate` | Run the drift detector on simulated shifts of the holdout |
 | `make api` | Start the FastAPI app at http://localhost:8000 |
 | `make mlflow` | Start the MLflow UI at http://localhost:5000 |
 | `make notebook` | Start JupyterLab |
@@ -129,6 +131,7 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 │   ├── experimentation/       # YAML-driven experiments, suites, Optuna, threshold optimisation
 │   ├── features/              # FeatureEngineerTransformer, GeoTransformer, encoders
 │   ├── models/                # MLP, training, production serving helpers, batch prediction
+│   ├── monitoring/            # drift detection: reference profile, PSI, API monitor, batch CLI
 │   └── utils/                 # EDA/plot/stat helpers, MLflow + Optuna helpers, logging
 ├── tests/                     # pytest suite
 ├── Dockerfile · docker-compose.yml · entrypoint.sh
@@ -166,6 +169,7 @@ predictions configured in `config.yaml`.
 | `GET` | `/health` | Checks that the API and the model are available |
 | `POST` | `/predict` | Batch prediction: takes a list of customers, returns probability and label |
 | `GET` | `/metrics` | Prometheus metrics |
+| `GET` | `/monitoring/drift` | Latest drift check on recent requests (`?refresh=true` to recompute) |
 
 Every request is validated by Pydantic v2 (HTTP **422** on error). Numeric fields
 (`Tenure Months`, `Monthly Charges`, `Total Charges`) must be `>= 0`; `CLTV` is optional
@@ -210,6 +214,17 @@ The API exposes `/metrics` via `prometheus-fastapi-instrumentator` plus custom c
 every 15 s, alert rules live in `monitoring/alerts.yml`, and Grafana provisions the
 "Churn API — Monitoring" dashboard automatically. See
 [docs/monitoring_plan.md](docs/monitoring_plan.md).
+
+### 6. Drift detection
+
+`make train` saves a reference profile of the training inputs and predictions. Every batch the
+API scores feeds a rolling window that is compared with it using PSI (and chi-square for
+categories); results go to `GET /monitoring/drift`, to Prometheus (`churn_feature_psi`,
+`churn_prediction_psi`, ...) with `FeatureDrift`, `PredictionDrift` and `DatasetDrift` alerts,
+and to a "Data drift" row in Grafana. Batch files are checked with `make drift INPUT=...`, which
+writes JSON and Markdown reports to `reports/drift/`. On simulated shifts of the holdout the
+detector stays quiet on unchanged data and flags each shift on the right feature; details in
+[docs/monitoring_plan.md](docs/monitoring_plan.md#drift-detection).
 
 ---
 

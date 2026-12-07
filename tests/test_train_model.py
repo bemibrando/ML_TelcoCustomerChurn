@@ -16,6 +16,11 @@ class _FakePipeline:
         self.fit_calls.append((X.copy(), y.copy()))
         return self
 
+    def predict_proba(self, X):
+        import numpy as np
+
+        return np.column_stack([np.full(len(X), 0.6), np.full(len(X), 0.4)])
+
 
 def test_train_production_model_saves_pickle_metadata_and_updates_config(
     monkeypatch, tmp_path
@@ -129,3 +134,10 @@ def test_train_production_model_saves_pickle_metadata_and_updates_config(
     assert metadata["required_columns"] == ["Gender", "Monthly Charges"]
     assert metadata["optional_columns"] == ["Churn Score"]
     assert result["threshold"] == 0.33
+    profile_path = tmp_path / "models" / "production" / "mlp_optuna" / "reference_profile.json"
+    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    assert result["reference_profile_path"] == profile_path
+    assert metadata["reference_profile_path"] == "models/production/mlp_optuna/reference_profile.json"
+    assert set(profile["features"]) == {"Gender", "Monthly Charges"}
+    assert profile["features"]["Gender"]["type"] == "categorical"
+    assert profile["prediction"]["mean"] == 0.4

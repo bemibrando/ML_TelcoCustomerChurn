@@ -15,6 +15,7 @@ import yaml
 from src.experimentation.build_pipeline import build_pipeline
 from src.experimentation.prep_data import build_feature_matrices, load_clean_dataset
 from src.experimentation.run_experiment import load_config
+from src.monitoring.drift import build_reference_profile, save_profile
 from src.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -88,6 +89,7 @@ def _ensure_production_model_entry(
 
     local_cfg = model_cfg.setdefault("local", {})
     local_cfg["metadata_path"] = (model_dir / "serving_metadata.json").as_posix()
+    local_cfg["reference_profile_path"] = (model_dir / "reference_profile.json").as_posix()
 
     pipeline_cfg = model_cfg.setdefault("pipeline", {})
     pipeline_cfg.setdefault("required_columns", list(feature_columns))
@@ -116,6 +118,7 @@ def _build_serving_metadata(
         "source_experiment_config": _relative_to_base(source_config_path),
         "required_columns": list(model_cfg["pipeline"]["required_columns"]),
         "optional_columns": list(model_cfg["pipeline"].get("optional_columns", [])),
+        "reference_profile_path": model_cfg["local"].get("reference_profile_path"),
     }
 
 
@@ -161,6 +164,20 @@ def train_production_model(
         source_config_path=Path(experiment_config_path),
     )
     _write_serving_metadata(metadata_path, metadata_payload)
+
+    # Reference for drift monitoring: the raw inputs the API receives, plus the model's
+    # probabilities on them (in-sample, so slightly sharper than live scores).
+    profile_path = BASE_DIR / model_cfg["local"]["reference_profile_path"]
+    profile_columns = [
+        column for column in model_cfg["pipeline"]["required_columns"] if column in X.columns
+    ]
+    profile = build_reference_profile(
+        X,
+        pipeline.predict_proba(X)[:, 1],
+        columns=profile_columns,
+    )
+    save_profile(profile, profile_path)
+    logger.info("Drift reference profile saved to: %s", profile_path)
     _write_yaml_file(production_config_path, production_config)
 
     logger.info("Production model trained: %s", model_cfg["display_name"])
@@ -171,6 +188,7 @@ def train_production_model(
         "model_key": model_key,
         "model_path": model_path,
         "metadata_path": metadata_path,
+        "reference_profile_path": profile_path,
         "threshold": threshold,
         "n_samples": len(X),
     }

@@ -1,0 +1,331 @@
+{
+  "checked_at": "2026-12-07T01:37:16+00:00",
+  "n_rows": 50,
+  "reference_rows": 7043,
+  "status": "insufficient_data",
+  "dataset_drift": false,
+  "drift_share": 0.05263157894736842,
+  "drifted_features": [
+    "Total Charges"
+  ],
+  "max_feature_psi": 0.26701939677853515,
+  "features": {
+    "Gender": {
+      "type": "categorical",
+      "psi": 0.008027134461046649,
+      "p_value": 0.8163986068703031,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "Female": 0.4952,
+        "Male": 0.5048
+      },
+      "current_shares": {
+        "Female": 0.54,
+        "Male": 0.46,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Senior Citizen": {
+      "type": "categorical",
+      "psi": 3.410377116572916e-05,
+      "p_value": 0.996657404749082,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.8379,
+        "Yes": 0.1621
+      },
+      "current_shares": {
+        "No": 0.84,
+        "Yes": 0.16,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Partner": {
+      "type": "categorical",
+      "psi": 3.683824450375133e-05,
+      "p_value": 0.9965849055769611,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.517,
+        "Yes": 0.483
+      },
+      "current_shares": {
+        "No": 0.52,
+        "Yes": 0.48,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Dependents": {
+      "type": "categorical",
+      "psi": 0.00454093909851282,
+      "p_value": 0.8862211096672175,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.769,
+        "Yes": 0.231
+      },
+      "current_shares": {
+        "No": 0.74,
+        "Yes": 0.26,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Tenure Months": {
+      "type": "numeric",
+      "psi": 0.1479998002123319,
+      "reference_mean": 32.37114865824223,
+      "current_mean": 34.58,
+      "status": "warning"
+    },
+    "Phone Service": {
+      "type": "categorical",
+      "psi": 0.019100952678987097,
+      "p_value": 0.6768098034893386,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.0968,
+        "Yes": 0.9032
+      },
+      "current_shares": {
+        "No": 0.06,
+        "Yes": 0.94,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Multiple Lines": {
+      "type": "categorical",
+      "psi": 0.03462415647697173,
+      "p_value": 0.6577401528136078,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.4813,
+        "No phone service": 0.0968,
+        "Yes": 0.4218
+      },
+      "current_shares": {
+        "No": 0.44,
+        "No phone service": 0.06,
+        "Yes": 0.5,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Internet Service": {
+      "type": "categorical",
+      "psi": 0.08087464972295741,
+      "p_value": 0.31953158914904234,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "DSL": 0.3437,
+        "Fiber optic": 0.4396,
+        "No": 0.2167
+      },
+      "current_shares": {
+        "DSL": 0.44,
+        "Fiber optic": 0.44,
+        "No": 0.12,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Online Security": {
+      "type": "categorical",
+      "psi": 0.07488746864249135,
+      "p_value": 0.368399049446919,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.4967,
+        "No internet service": 0.2167,
+        "Yes": 0.2867
+      },
+      "current_shares": {
+        "No": 0.52,
+        "No internet service": 0.12,
+        "Yes": 0.36,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Online Backup": {
+      "type": "categorical",
+      "psi": 0.09106087662054821,
+      "p_value": 0.24858793896925696,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.4384,
+        "No internet service": 0.2167,
+        "Yes": 0.3449
+      },
+      "current_shares": {
+        "No": 0.42,
+        "No internet service": 0.12,
+        "Yes": 0.46,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Device Protection": {
+      "type": "categorical",
+      "psi": 0.08080022728255744,
+      "p_value": 0.32011532044670604,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.4394,
+        "No internet service": 0.2167,
+        "Yes": 0.3439
+      },
+      "current_shares": {
+        "No": 0.44,
+        "No internet service": 0.12,
+        "Yes": 0.44,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Tech Support": {
+      "type": "categorical",
+      "psi": 0.06853011805690792,
+      "p_value": 0.42875951393242595,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.4931,
+        "No internet service": 0.2167,
+        "Yes": 0.2902
+      },
+      "current_shares": {
+        "No": 0.56,
+        "No internet service": 0.12,
+        "Yes": 0.32,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Streaming TV": {
+      "type": "categorical",
+      "psi": 0.06895918376584628,
+      "p_value": 0.42453291811568006,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.399,
+        "No internet service": 0.2167,
+        "Yes": 0.3844
+      },
+      "current_shares": {
+        "No": 0.46,
+        "No internet service": 0.12,
+        "Yes": 0.42,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Streaming Movies": {
+      "type": "categorical",
+      "psi": 0.07088447727850501,
+      "p_value": 0.4060061137230595,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.3954,
+        "No internet service": 0.2167,
+        "Yes": 0.3879
+      },
+      "current_shares": {
+        "No": 0.42,
+        "No internet service": 0.12,
+        "Yes": 0.46,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Contract": {
+      "type": "categorical",
+      "psi": 0.0005838658711620463,
+      "p_value": 0.9983620929495414,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "Month-to-month": 0.5502,
+        "One year": 0.2091,
+        "Two year": 0.2407
+      },
+      "current_shares": {
+        "Month-to-month": 0.56,
+        "One year": 0.2,
+        "Two year": 0.24,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Paperless Billing": {
+      "type": "categorical",
+      "psi": 0.009661118000646993,
+      "p_value": 0.7875223037936733,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "No": 0.4078,
+        "Yes": 0.5922
+      },
+      "current_shares": {
+        "No": 0.36,
+        "Yes": 0.64,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Payment Method": {
+      "type": "categorical",
+      "psi": 0.05583031645617218,
+      "p_value": 0.5913350123141677,
+      "unseen_share": 0.0,
+      "reference_shares": {
+        "Bank transfer (automatic)": 0.2192,
+        "Credit card (automatic)": 0.2161,
+        "Electronic check": 0.3358,
+        "Mailed check": 0.2289
+      },
+      "current_shares": {
+        "Bank transfer (automatic)": 0.2,
+        "Credit card (automatic)": 0.2,
+        "Electronic check": 0.44,
+        "Mailed check": 0.16,
+        "__unseen__": 0.0
+      },
+      "status": "ok"
+    },
+    "Monthly Charges": {
+      "type": "numeric",
+      "psi": 0.09566112670821963,
+      "reference_mean": 64.76169246059918,
+      "current_mean": 70.872,
+      "status": "ok"
+    },
+    "Total Charges": {
+      "type": "numeric",
+      "psi": 0.26701939677853515,
+      "reference_mean": 2279.7343035638223,
+      "current_mean": 2751.916,
+      "status": "drift"
+    }
+  },
+  "prediction": {
+    "type": "numeric",
+    "psi": 0.20731755111695677,
+    "reference_mean": 0.40691612361877816,
+    "current_mean": 0.39598155532032253,
+    "status": "warning"
+  },
+  "thresholds": {
+    "psi_warning": 0.1,
+    "psi_drift": 0.25,
+    "p_value": 0.01,
+    "drift_share": 0.3,
+    "min_samples": 100
+  },
+  "scenario": {
+    "name": "tiny_batch",
+    "description": "Only 50 customers (too few to judge)"
+  }
+}

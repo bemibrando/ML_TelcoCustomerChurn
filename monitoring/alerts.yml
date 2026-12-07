@@ -111,16 +111,48 @@ groups:
           summary: "Model loading is too slow"
           description: "Model {{ $labels.model_name }} took {{ $value | humanizeDuration }} to load"
 
+  - name: churn-drift-alerts
+    rules:
+      # Alert: at least one input feature drifted (PSI >= 0.25 vs. the training reference)
+      - alert: FeatureDrift
+        expr: max(churn_feature_psi) >= 0.25 and on() churn_drift_status >= 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Input feature drift detected"
+          description: "Max feature PSI is {{ $value | printf \"%.2f\" }}. Check GET /monitoring/drift for the features involved."
+
+      # Alert: the distribution of predicted probabilities drifted
+      - alert: PredictionDrift
+        expr: churn_prediction_psi >= 0.25 and on() churn_drift_status >= 0
+        for: 15m
+        labels:
+          severity: high
+        annotations:
+          summary: "Prediction distribution drift"
+          description: "Prediction PSI is {{ $value | printf \"%.2f\" }}; the share of customers flagged as churn has likely changed."
+
+      # Alert: dataset drift, the retraining signal
+      - alert: DatasetDrift
+        expr: churn_dataset_drift == 1
+        for: 30m
+        labels:
+          severity: high
+        annotations:
+          summary: "Dataset drift: consider retraining"
+          description: "Many inputs or the predictions drifted from the training data. Run a batch drift report and evaluate retraining."
+
   - name: infrastructure-alerts
     rules:
-      # Alerta: Prometheus reiniciou
+      # Alert: Prometheus restarted
       - alert: PrometheusRestart
-        expr: process_start_time_seconds{job="prometheus"} < (time() - 3600)
+        expr: time() - process_start_time_seconds{job="prometheus"} < 3600
         for: 1m
         labels:
           severity: warning
         annotations:
-          summary: "Prometheus reiniciou recentemente"
+          summary: "Prometheus restarted recently"
           description: "Prometheus was restarted less than 1 hour ago"
 
       # Alert: scrape targets unavailable
@@ -133,22 +165,22 @@ groups:
           summary: "Scrape target {{ $labels.job }} unavailable"
           description: "Service {{ $labels.job }} is not responding to Prometheus"
 
-      # Alerta: Grafana indisponivel
+      # Alert: Grafana unavailable
       - alert: GrafanaDown
         expr: up{job="grafana"} == 0
         for: 2m
         labels:
           severity: high
         annotations:
-          summary: "Grafana indisponivel"
+          summary: "Grafana unavailable"
           description: "Grafana has not responded for more than 2 minutes"
 
-      # Alerta: MLflow indisponivel
+      # Alert: MLflow unavailable
       - alert: MLflowDown
         expr: up{job="mlflow"} == 0
         for: 3m
         labels:
           severity: high
         annotations:
-          summary: "MLflow indisponivel"
+          summary: "MLflow unavailable"
           description: "MLflow has not responded for more than 3 minutes"

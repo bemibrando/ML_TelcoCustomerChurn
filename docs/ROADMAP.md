@@ -18,7 +18,7 @@ each phase. Update the checkboxes as work progresses.
 | 9  | CI/CD                              | 🟡     | `.github/workflows/ci.yml` (lint, tests, image to GHCR); no model check or deploy |
 | 10 | Model Registry                     | 🟡     | MLflow runs + `run_id` in config; no registry aliases |
 | 11 | Deploy                             | 🟡     | FastAPI + Docker Compose; no cloud target         |
-| 12 | Monitoring                         | 🟡     | Prometheus + Grafana + alerts; no data/model drift |
+| 12 | Monitoring                         | 🟡     | Prometheus + Grafana + alerts + data/prediction drift; no performance monitoring |
 | 13 | Drift & Retraining                 | ⬜     | Retraining pipeline + trigger rules               |
 
 > **Ported from the Tech Challenge (Dec 2026).** The experimentation, feature engineering,
@@ -263,22 +263,23 @@ Suggested in the EDA (section 19), not built yet:
 **Goal:** know when the model or the data stops behaving as expected.
 
 - [ ] Store prediction logs (file/DB) from the API
-- [ ] Service metrics: latency, error rate, request volume
-- [ ] Data quality: contract violations, nulls, unseen categories in live data
-- [ ] Prediction drift: distribution of churn probabilities over time
+- [x] Service metrics: latency, error rate, request volume
+- [ ] Data quality: contract violations, nulls (unseen categories are reported by the drift check)
+- [x] Prediction drift: PSI of churn probabilities vs. training (`churn_prediction_psi`)
 - [ ] Performance: once real churn labels arrive, compute recall, precision, AUC per period
-- [ ] Reports with Evidently (HTML in `reports/monitoring/`) or a Grafana dashboard
+- [x] Drift reports (JSON + Markdown in `reports/drift/`) and a Grafana drift row
 - [ ] Alerts: e.g. recall < 70% or AUC < 80% → notify
 
 **Done when:** a scheduled job produces a monitoring report and raises alerts on threshold breaches.
 
 ---
 
-## 13. Drift & Retraining ⬜
+## 13. Drift & Retraining 🟡
 
 **Goal:** detect data and concept drift, then retrain and redeploy safely.
 
-- [ ] **Data drift**: PSI / KS test per feature against the training reference (e.g. PSI > 0.2 → alert)
+- [x] **Data drift**: PSI per feature (+ chi-square for categories) against the training reference;
+  Prometheus alerts at PSI ≥ 0.25 (`src/monitoring/`, `docs/monitoring_plan.md`)
 - [ ] **Concept drift**: performance drop on newly labelled data
 - [ ] Retraining pipeline: `ingest → validate → features → train → evaluate → register as challenger`
 - [ ] Triggers: scheduled (monthly, per the canvas) **or** drift/performance alert

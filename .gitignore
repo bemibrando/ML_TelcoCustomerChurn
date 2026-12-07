@@ -96,6 +96,9 @@ Thumbs.db
 # Generated reports
 # ---------------------------
 reports/**/*.html
+# Drift reports from batch checks (the simulation reports are kept as documentation)
+reports/drift/*
+!reports/drift/simulation/
 
 # ---------------------------
 # Local tool state

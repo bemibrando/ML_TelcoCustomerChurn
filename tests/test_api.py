@@ -39,6 +39,12 @@ _SAMPLE_RECORD = {
 
 class _DummyPredictor:
     model_name = "MLP Optuna"
+
+    def records_to_frame(self, records):
+        import pandas as pd
+
+        return pd.DataFrame([record.model_dump(by_alias=True) for record in records])
+
     model_path = "models/production/mlp_optuna"
     model_uri = "runs:/dummy/model"
     threshold = 0.35
@@ -54,9 +60,32 @@ class _DummyPredictor:
         ]
 
 
+class _DummyDriftMonitor:
+    enabled = True
+    window_count = 0
+    last_report = None
+
+    def __init__(self):
+        self.observed = []
+
+    def observe(self, frame, probabilities):
+        self.observed.append((len(frame), list(probabilities)))
+        self.window_count += len(frame)
+
+    def check(self):
+        self.last_report = {"status": "ok", "n_rows": self.window_count}
+        return self.last_report
+
+
+_MONITOR = _DummyDriftMonitor()
+
+
 @pytest.fixture(autouse=True)
 def stub_predictor(monkeypatch):
+    global _MONITOR
+    _MONITOR = _DummyDriftMonitor()
     monkeypatch.setattr("src.api.main.get_predictor", lambda: _DummyPredictor())
+    monkeypatch.setattr("src.api.main.get_drift_monitor", lambda: _MONITOR)
 
 
 def test_health_returns_ok():
@@ -113,3 +142,19 @@ def test_predict_accepts_record_without_cltv():
     record = {key: value for key, value in _SAMPLE_RECORD.items() if key != "CLTV"}
     response = client.post("/predict", json={"records": [record]})
     assert response.status_code == 200
+
+
+def test_predict_feeds_the_drift_monitor():
+    client.post("/predict", json={"records": [_SAMPLE_RECORD, _SAMPLE_RECORD]})
+    assert _MONITOR.observed == [(2, [0.82, 0.82])]
+
+
+def test_drift_endpoint_returns_latest_report():
+    client.post("/predict", json={"records": [_SAMPLE_RECORD]})
+
+    response = client.get("/monitoring/drift")
+    assert response.status_code == 200
+    assert response.json() == {"enabled": True, "window_records": 1, "report": None}
+
+    refreshed = client.get("/monitoring/drift", params={"refresh": True}).json()
+    assert refreshed["report"] == {"status": "ok", "n_rows": 1}

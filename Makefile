@@ -1,4 +1,4 @@
-.PHONY: env data lint format test ci experiment setup train inference api mlflow notebook \
+.PHONY: env data lint format test ci drift drift-simulate experiment setup train inference api mlflow notebook \
         compose-build compose-up compose-experiment compose-setup compose-optuna compose-train compose-down compose-monitoring compose-full
 
 env:
@@ -34,6 +34,14 @@ test:
 
 inference:
 	uv run python run_inference.py
+
+# Drift check on a batch file: make drift INPUT=data/new_batch.csv
+drift:
+	uv run python -m src.monitoring.run_drift_check $(if $(INPUT),--input $(INPUT),)
+
+# Run the detector on simulated shifts of the holdout customers
+drift-simulate:
+	uv run python scripts/simulate_drift.py
 
 api:
 	uv run uvicorn src.api.main:app --reload --host localhost --port 8000

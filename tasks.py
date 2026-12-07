@@ -25,6 +25,8 @@ TASKS = {
     "test": [PY, "-m", "pytest", "tests/", "-v"],
     "train": [PY, "run_train.py"],
     "inference": [PY, "run_inference.py"],
+    "drift": [PY, "-m", "src.monitoring.run_drift_check"],
+    "drift-simulate": [PY, "scripts/simulate_drift.py"],
     "api": [
         PY,
         "-m",

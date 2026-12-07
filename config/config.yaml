@@ -119,6 +119,7 @@ production:
       local:
         artifact_dir: models/production/mlp_optuna
         metadata_path: models/production/mlp_optuna/serving_metadata.json
+        reference_profile_path: models/production/mlp_optuna/reference_profile.json
       pipeline:
         type: sklearn_pipeline
         steps:
@@ -159,3 +160,13 @@ production:
         input_path: data/interim/telecom_clean.csv
         output_path: models/predictions/mlp_optuna_predictions.csv
         target_column: Churn Value
+monitoring:
+  drift:
+    psi_warning: 0.1
+    psi_drift: 0.25
+    p_value: 0.01
+    drift_share: 0.3
+    min_samples: 100
+    window_size: 1000
+    check_every: 100
+    report_dir: reports/drift

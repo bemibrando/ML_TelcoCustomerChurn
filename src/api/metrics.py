@@ -67,3 +67,55 @@ PREDICTION_CONFIDENCE = Gauge(
     "Average confidence (probability) of the latest predictions",
     ["model"],
 )
+
+# ---------------------------------------------------------------------------
+# Drift metrics (src/monitoring/live.py), computed on a rolling window of the
+# latest scored records against the training reference profile.
+# ---------------------------------------------------------------------------
+
+FEATURE_PSI = Gauge(
+    "churn_feature_psi",
+    "Population stability index of each input feature vs. the training reference",
+    ["feature"],
+)
+
+PREDICTION_PSI = Gauge(
+    "churn_prediction_psi",
+    "Population stability index of the predicted probabilities vs. the training reference",
+)
+
+DRIFT_SHARE = Gauge(
+    "churn_drift_share",
+    "Share of input features whose PSI is at or above the drift threshold",
+)
+
+DATASET_DRIFT = Gauge(
+    "churn_dataset_drift",
+    "Whether the latest drift check flagged dataset drift (1 = drift, 0 = no drift)",
+)
+
+DRIFT_STATUS = Gauge(
+    "churn_drift_status",
+    "Latest drift status (-1 = insufficient data, 0 = ok, 1 = warning, 2 = drift)",
+)
+
+DRIFT_WINDOW_SIZE = Gauge(
+    "churn_drift_window_records",
+    "Number of records in the window used by the latest drift check",
+)
+
+DRIFT_CHECKS_TOTAL = Counter(
+    "churn_drift_checks_total",
+    "Drift checks run by the API, by resulting status",
+    ["status"],
+)
+
+DRIFT_METRICS = {
+    "feature_psi": FEATURE_PSI,
+    "prediction_psi": PREDICTION_PSI,
+    "drift_share": DRIFT_SHARE,
+    "dataset_drift": DATASET_DRIFT,
+    "drift_status": DRIFT_STATUS,
+    "window_size": DRIFT_WINDOW_SIZE,
+    "checks_total": DRIFT_CHECKS_TOTAL,
+}

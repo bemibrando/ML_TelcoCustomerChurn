@@ -39,7 +39,7 @@ class ChurnPredictor:
             self.model_uri,
         )
 
-    def _records_to_df(self, records: List[CustomerFeatures]):
+    def records_to_frame(self, records: List[CustomerFeatures]):
         return build_inference_dataframe(
             records,
             required_columns=self.settings.required_columns,
@@ -52,7 +52,7 @@ class ChurnPredictor:
         threshold: float | None = None,
     ) -> List[PredictionResult]:
         effective_threshold = self.threshold if threshold is None else threshold
-        df = self._records_to_df(records)
+        df = self.records_to_frame(records)
         prediction_frame = predict_with_threshold(
             self._model,
             df,

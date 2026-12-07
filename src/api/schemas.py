@@ -93,6 +93,12 @@ class BatchPredictResponse(BaseModel):
     predictions: List[PredictionResult]
 
 
+class DriftStatusResponse(BaseModel):
+    enabled: bool
+    window_records: int
+    report: Optional[dict] = None
+
+
 class HealthResponse(BaseModel):
     status: str
     model: str
