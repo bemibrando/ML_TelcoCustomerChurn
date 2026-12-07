@@ -298,7 +298,7 @@ Suggested in the EDA (section 19), not built yet:
    on 2026-12-06. `scripts/churn_score_leakage_check.py` showed the tuned MLP fell from a CV
    PR-AUC of 0.94 to 0.68 without it, and that the served model (with `Churn Score` filled as 0)
    flagged no one. The Optuna configs now set `drop_churn_score: true`; the MLP was re-tuned
-   (CV PR-AUC 0.686, holdout 0.680), the ROI threshold re-optimised (0.21), and
+   (CV PR-AUC 0.686, holdout 0.671), the ROI threshold re-optimised (0.21), and
    `FeatureEngineerTransformer` raises instead of filling a missing kept column with 0. The XGBoost
    and Logistic Regression Optuna studies have not been re-run yet, and notebook 03 still shows
    the v1.1 analysis.

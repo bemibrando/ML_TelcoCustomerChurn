@@ -136,19 +136,20 @@ prediction time.
 
 ### Final validation and production
 
-The production candidate was refitted on the whole training split (70%) and evaluated on the
-30% holdout (2,113 customers):
+To estimate generalisation, the final configuration was fitted on the training split (70%) only
+and evaluated on the untouched 30% holdout (2,113 customers):
 
 | Metric | Holdout |
 |---|---:|
-| PR-AUC | 0.680 |
-| ROC-AUC | 0.861 |
-| Recall @ 0.21 | 0.963 |
-| Precision @ 0.21 | 0.414 |
-| F1 @ 0.21 | 0.579 |
-| Share of customers contacted @ 0.21 | 61.7% |
+| PR-AUC | 0.671 |
+| ROC-AUC | 0.854 |
+| Recall @ 0.21 | 0.955 |
+| Precision @ 0.21 | 0.410 |
+| F1 @ 0.21 | 0.574 |
+| Share of customers contacted @ 0.21 | 61.9% |
 
-Scoring the holdout with only the columns the API sends gives identical probabilities.
+The served artifact (`make train`) is then refitted on all 7,043 customers, so it has no
+holdout of its own. Scoring with only the columns the API sends gives identical probabilities.
 
 ---
 
@@ -214,17 +215,17 @@ An auxiliary comparison at `threshold = 0.5` showed similar gaps, which suggests
 
 | Group | n | Selection rate | Recall | FPR |
 |---|---:|---:|---:|---:|
-| Senior Citizen = No | 1,765 | 0.578 | 0.956 | 0.463 |
-| Senior Citizen = Yes | 348 | 0.813 | 0.980 | 0.687 |
-| Partner = No | 1,083 | 0.755 | 0.972 | 0.648 |
-| Partner = Yes | 1,030 | 0.471 | 0.946 | 0.354 |
-| Dependents = No | 1,632 | 0.738 | 0.971 | 0.627 |
-| Dependents = Yes | 481 | 0.206 | **0.838** | 0.153 |
-| Contract = Month-to-month | 1,171 | 0.915 | 0.986 | 0.862 |
-| Contract = One year | 439 | 0.417 | 0.868 | 0.355 |
-| Contract = Two year | 503 | 0.097 | **0.417** | 0.090 |
+| Senior Citizen = No | 1,765 | 0.574 | 0.946 | 0.461 |
+| Senior Citizen = Yes | 348 | 0.845 | 0.980 | 0.742 |
+| Partner = No | 1,083 | 0.762 | 0.975 | 0.657 |
+| Partner = Yes | 1,030 | 0.468 | 0.921 | 0.357 |
+| Dependents = No | 1,632 | 0.737 | 0.968 | 0.628 |
+| Dependents = Yes | 481 | 0.216 | **0.784** | 0.169 |
+| Contract = Month-to-month | 1,171 | 0.918 | 0.980 | 0.873 |
+| Contract = One year | 439 | 0.428 | 0.849 | 0.370 |
+| Contract = Two year | 503 | 0.087 | **0.417** | 0.079 |
 
-The pattern from v1.1 holds: customers **with dependents** have lower recall (0.84 vs 0.97), and
+The pattern from v1.1 holds: customers **with dependents** have lower recall (0.78 vs 0.97), and
 the model misses most churners on **two-year contracts** (recall 0.42). The low threshold also
 gives high false-positive rates for month-to-month and senior customers, which matters for
 contact fatigue rather than for missed churners. The detailed metrics below are from v1.1 and

@@ -29,7 +29,7 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 [notebook 03](notebooks/03_mvp_model.ipynb)):
 
 - The production candidate is an **MLP tuned with Optuna** (44 selected features, `tanh`,
-  hidden size 40), with a mean CV PR-AUC of 0.69 and ROC-AUC of 0.86 (holdout: 0.68 / 0.86).
+  hidden size 40), with a mean CV PR-AUC of 0.69 and ROC-AUC of 0.86 (holdout: 0.67 / 0.85).
 - `Churn Score` (IBM's own model output) is **excluded**: it raised PR-AUC to 0.94 but is not
   available at prediction time. See [model card](docs/model_card.md) v2.0.
 - The decision threshold is chosen by **campaign ROI** (cost per contact × retention rate), not
