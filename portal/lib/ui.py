@@ -32,6 +32,8 @@ PAGES = [
      "Upload a CSV/XLSX of customers, score them all, explore segments, check accuracy and drift."),
     ("pages/3_Drift_Monitoring.py", "Drift monitoring", ":material/monitoring:",
      "Compare recent API traffic with the training data (PSI per feature and for predictions)."),
+    ("pages/4_Drift_Simulator.py", "Drift simulator", ":material/science:",
+     "Pick features, shift them (prices up, more month-to-month, ...) and see whether drift is caught."),
 ]
 
 

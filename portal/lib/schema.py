@@ -7,6 +7,7 @@ row-level feedback for uploaded files.
 
 from __future__ import annotations
 
+import io
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -102,6 +103,13 @@ _CANONICAL = {
     for name in (*REQUIRED_COLUMNS, *OPTIONAL_COLUMNS, *LABEL_CANDIDATES)
 }
 _CANONICAL.update({"tenure": "Tenure Months", "customerid": "CustomerID", "gender": "Gender"})
+
+
+def read_table(name: str, data: bytes, headerless: bool = False) -> pd.DataFrame:
+    """Read an uploaded CSV/XLSX as text cells (validation does the typing)."""
+    if name.lower().endswith((".xlsx", ".xls")):
+        return pd.read_excel(io.BytesIO(data), header=None if headerless else 0, dtype=str)
+    return pd.read_csv(io.BytesIO(data), header=None if headerless else "infer", dtype=str, keep_default_na=False)
 
 
 def match_columns(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:

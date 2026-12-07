@@ -272,6 +272,10 @@ drifts an input without changing predictions much: worth knowing, not necessaril
 retrain. The same scenarios sent through the running API (Docker stack) gave the same statuses,
 and Prometheus moved all three drift alerts to `pending`.
 
+The Churn Portal's **Drift simulator** page does the same interactively: pick the features
+and the size of the shift, compare the status before and after, and optionally send the
+shifted batch to the API as live traffic (see `portal/README.md`).
+
 ![Grafana drift panels after the contract-mix scenario](images/grafana_drift_panels.jpg)
 
 ### Playbook: drift alert

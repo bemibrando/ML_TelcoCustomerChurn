@@ -38,13 +38,14 @@ class ChurnApiClient:
         *,
         chunk_size: int = BATCH_CHUNK,
         on_progress: Callable[[int, int], None] | None = None,
+        track: bool = True,
     ) -> dict[str, Any]:
         """Score any number of records in chunks; returns one merged response."""
         predictions: list[dict[str, Any]] = []
         response: dict[str, Any] = {}
         total = len(records)
         for start in range(0, total, chunk_size):
-            response = self.predict(records[start : start + chunk_size])
+            response = self.predict(records[start : start + chunk_size], track=track)
             predictions.extend(response["predictions"])
             if on_progress:
                 on_progress(min(start + chunk_size, total), total)

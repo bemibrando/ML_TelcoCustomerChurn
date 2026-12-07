@@ -118,7 +118,7 @@ customer = enforce_dependencies({name: st.session_state[f"in_{name}"] for name i
 customer["Tenure Months"] = int(customer["Tenure Months"])
 cltv = float(st.session_state["in_CLTV"]) or None
 
-if st.button("Predict churn risk", type="primary", icon=":material/bolt:", use_container_width=True):
+if st.button("Predict churn risk", type="primary", icon=":material/bolt:", width="stretch"):
     levers = retention_levers(customer)
     try:
         scored = client.predict([customer])
@@ -150,7 +150,7 @@ flagged = probability >= threshold
 st.divider()
 gauge_col, verdict_col = st.columns([2, 3], gap="large")
 with gauge_col:
-    st.plotly_chart(probability_gauge(probability, threshold), use_container_width=True)
+    st.plotly_chart(probability_gauge(probability, threshold), width="stretch")
     st.caption(f"Red line: decision threshold ({threshold:.0%}).")
 with verdict_col:
     if flagged:
@@ -215,11 +215,11 @@ else:
                     annotation_position="top")
     chart.update_layout(height=60 + 45 * len(levers), margin={"t": 30, "b": 10},
                         xaxis_tickformat=".0%", yaxis_title=None, coloraxis_showscale=False)
-    st.plotly_chart(chart, use_container_width=True)
+    st.plotly_chart(chart, width="stretch")
     st.dataframe(
         levers,
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         column_config={
             "New probability": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1),
             "Change in risk (pts)": st.column_config.NumberColumn(format="%+.1f"),

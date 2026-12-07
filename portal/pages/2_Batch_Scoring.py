@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import sys
 from pathlib import Path
 
@@ -29,6 +28,7 @@ from portal.lib.schema import (  # noqa: E402
     apply_column_order,
     detect_label,
     match_columns,
+    read_table,
     to_records,
     validate_frame,
 )
@@ -94,12 +94,7 @@ if source_name is None:
     st.stop()
 
 
-@st.cache_data(show_spinner=False)
-def read_table(name: str, data: bytes, headerless: bool) -> pd.DataFrame:
-    header = None if headerless else "infer"
-    if name.lower().endswith(".xlsx"):
-        return pd.read_excel(io.BytesIO(data), header=None if headerless else 0)
-    return pd.read_csv(io.BytesIO(data), header=header, dtype=str, keep_default_na=False)
+read_table = st.cache_data(show_spinner=False)(read_table)
 
 
 try:
@@ -129,7 +124,7 @@ if checked.n_invalid_rows:
         f"{checked.n_invalid_rows:,} row(s) have invalid values and will be skipped; "
         f"{len(checked.valid):,} valid row(s) will be scored."
     )
-    st.dataframe(checked.errors, hide_index=True, use_container_width=True, height=min(35 * (len(checked.errors) + 1), 250))
+    st.dataframe(checked.errors, hide_index=True, width="stretch", height=min(35 * (len(checked.errors) + 1), 250))
 else:
     st.success(f"All {len(checked.valid):,} rows are valid.", icon=":material/check_circle:")
 if label_name:
@@ -207,7 +202,7 @@ with tabs[0]:
     st.dataframe(
         view[columns].rename(columns={"_source_row": "row"}),
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         height=420,
         column_config={
             "churn_probability": st.column_config.ProgressColumn("Churn probability", format="percent", min_value=0, max_value=1),
@@ -229,7 +224,7 @@ with tabs[1]:
     hist.add_vline(x=threshold, line_color="#c62828", annotation_text="threshold")
     hist.update_layout(height=320, xaxis_tickformat=".0%", xaxis_title="Churn probability",
                        yaxis_title="Customers", legend_title="Risk band", margin={"t": 30})
-    st.plotly_chart(hist, use_container_width=True)
+    st.plotly_chart(hist, width="stretch")
 
     segment = st.selectbox(
         "Break down by",
@@ -255,11 +250,11 @@ with tabs[1]:
                   labels={"measure": ""})
     bars.for_each_trace(lambda t: t.update(name={"flagged_share": "Flagged by model", "actual_churn_rate": "Actually churned"}[t.name]))
     bars.update_layout(height=340, yaxis_tickformat=".0%", yaxis_title=None, margin={"t": 20})
-    left.plotly_chart(bars, use_container_width=True)
+    left.plotly_chart(bars, width="stretch")
     right.dataframe(
         grouped,
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
         column_config={
             "flagged_share": st.column_config.NumberColumn("Flagged", format="percent"),
             "avg_probability": st.column_config.NumberColumn("Avg. probability", format="percent"),
@@ -296,14 +291,14 @@ with tabs[2]:
             text=matrix, texttemplate="%{text}", colorscale="Blues", showscale=False,
         ))
         heat.update_layout(height=300, margin={"t": 20}, yaxis_autorange="reversed")
-        matrix_col.plotly_chart(heat, use_container_width=True)
+        matrix_col.plotly_chart(heat, width="stretch")
         curve = threshold_curve(y, probability).melt(id_vars="threshold", var_name="metric", value_name="value")
         line = px.line(curve, x="threshold", y="value", color="metric",
                        labels={"metric": ""}, color_discrete_map={"recall": "#2e7d32", "precision": "#1565c0", "contacted_share": "#ef6c00"})
         line.for_each_trace(lambda t: t.update(name={"recall": "Recall", "precision": "Precision", "contacted_share": "Contacted"}[t.name]))
         line.add_vline(x=picked, line_dash="dot")
         line.update_layout(height=300, yaxis_tickformat=".0%", yaxis_title=None, margin={"t": 20})
-        curve_col.plotly_chart(line, use_container_width=True)
+        curve_col.plotly_chart(line, width="stretch")
 
 with tabs[3]:
     drift = batch["drift"]
@@ -333,4 +328,4 @@ with tabs[3]:
         chart.add_vline(x=0.25, line_dash="dot", line_color="#c62828")
         chart.update_layout(height=40 + 24 * len(features), yaxis_title=None, xaxis_title="PSI",
                             margin={"t": 10}, showlegend=False)
-        st.plotly_chart(chart, use_container_width=True)
+        st.plotly_chart(chart, width="stretch")

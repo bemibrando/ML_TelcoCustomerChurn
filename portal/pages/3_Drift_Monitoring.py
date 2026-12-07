@@ -86,8 +86,8 @@ chart.add_vline(x=0.1, line_dash="dot", line_color="#f9a825", annotation_text="0
 chart.add_vline(x=0.25, line_dash="dot", line_color="#c62828", annotation_text="0.25")
 chart.update_layout(height=520, yaxis_title=None, xaxis_title="PSI vs. training data", margin={"t": 30},
                     showlegend=False)
-left.plotly_chart(chart, use_container_width=True)
-right.dataframe(features, hide_index=True, use_container_width=True, height=520,
+left.plotly_chart(chart, width="stretch")
+right.dataframe(features, hide_index=True, width="stretch", height=520,
                 column_config={"psi": st.column_config.NumberColumn("PSI", format="%.3f")})
 
 with st.expander("How to read this", icon=":material/help:"):

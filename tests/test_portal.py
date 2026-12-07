@@ -208,3 +208,61 @@ def test_describe_error_reads_validation_details():
     ]})
     error = httpx.HTTPStatusError("bad", request=request, response=response)
     assert describe_error(error) == "API error 422: records → 0 → Contract: Input should be 'One year'"
+
+
+# ---------------------------------------------------------------------------
+# Drift simulator (portal/lib/simulate.py)
+# ---------------------------------------------------------------------------
+
+from portal.lib.simulate import CategoricalShift, NumericShift, apply_shifts  # noqa: E402
+
+
+def customers(n=100):
+    rows = []
+    for i in range(n):
+        rows.append({**CUSTOMER, "Tenure Months": 10 + i % 20, "Monthly Charges": 50.0 + i % 10,
+                     "Contract": ["Month-to-month", "One year", "Two year"][i % 3],
+                     "Internet Service": ["DSL", "Fiber optic"][i % 2]})
+    data = pd.DataFrame(rows)
+    data["Total Charges"] = data["Tenure Months"] * data["Monthly Charges"]
+    return data
+
+
+def test_numeric_shift_scales_adds_and_keeps_total_consistent():
+    base = customers()
+    shifted = apply_shifts(base, [NumericShift("Monthly Charges", scale_pct=20, add=5)])
+
+    assert shifted["Monthly Charges"].tolist() == pytest.approx((base["Monthly Charges"] * 1.2 + 5).tolist())
+    assert shifted["Total Charges"].tolist() == pytest.approx(
+        (shifted["Tenure Months"] * shifted["Monthly Charges"]).round(2).tolist()
+    )
+    assert base["Monthly Charges"].iloc[0] == 50.0  # input untouched
+
+
+def test_numeric_shift_clips_at_zero_and_keeps_tenure_integer():
+    shifted = apply_shifts(customers(), [NumericShift("Tenure Months", add=-15)])
+    assert shifted["Tenure Months"].min() == 0
+    assert shifted["Tenure Months"].dtype.kind == "i"
+
+
+def test_categorical_shift_moves_the_requested_share():
+    base = customers(300)
+    shifted = apply_shifts(base, [CategoricalShift("Contract", "Month-to-month", 0.5)], seed=1)
+
+    others_before = (base["Contract"] != "Month-to-month").sum()
+    moved = (shifted["Contract"] == "Month-to-month").sum() - (base["Contract"] == "Month-to-month").sum()
+    assert moved == round(others_before * 0.5)
+    assert apply_shifts(base, [CategoricalShift("Contract", "Month-to-month", 0.5)], seed=1).equals(shifted)
+
+
+def test_categorical_shift_keeps_services_consistent():
+    shifted = apply_shifts(customers(), [CategoricalShift("Internet Service", "No", 1.0)])
+    assert (shifted["Internet Service"] == "No").all()
+    assert (shifted["Tech Support"] == NO_INTERNET).all()
+
+
+def test_shift_rejects_unknown_values():
+    with pytest.raises(ValueError, match="not one of"):
+        apply_shifts(customers(), [CategoricalShift("Contract", "Weekly", 0.5)])
+    with pytest.raises(ValueError, match="Unknown feature"):
+        apply_shifts(customers(), [NumericShift("Salary", scale_pct=10)])

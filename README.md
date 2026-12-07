@@ -234,6 +234,8 @@ operations portal:
 - **Batch scoring:** upload CSV/XLSX → validation → scores, segment charts, CSV export, accuracy
   with an adjustable threshold when the real outcome is present, and a drift check of the batch.
 - **Drift monitoring:** recent API traffic vs. the training data.
+- **Drift simulator:** pick features, shift them (e.g. prices +20%, more month-to-month
+  contracts) and see whether the detector catches it and how the model's decisions move.
 
 Details and settings: [portal/README.md](portal/README.md).
 

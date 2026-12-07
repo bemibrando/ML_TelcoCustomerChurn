@@ -45,6 +45,7 @@ The last two match the assumptions used to choose the decision threshold
 | **Predict** | Fill in one customer (or paste a spreadsheet row) → churn probability gauge, flag/no-flag decision, risk band, campaign economics when CLTV is given, and **retention levers** |
 | **Batch scoring** | Upload CSV/XLSX → column matching and per-cell validation → scoring in chunks → customer table with risk bands and CSV export, segment charts, **accuracy** with an adjustable threshold when the real outcome is included, and a **drift check** of the batch |
 | **Drift monitoring** | The API's rolling window of recent traffic vs. the training data: status, PSI per feature and for predictions, the biggest change per feature, "recompute now" |
+| **Drift simulator** | Pick features and shift them (numbers by % or a constant, categories by moving a share of customers to a value), or start from a preset scenario → drift status before/after, which shifts were caught, side effects, and how the share flagged for the campaign moves; optionally send the shifted batch to live monitoring |
 
 ### Retention levers
 
@@ -58,6 +59,27 @@ with a controlled campaign.
 
 What-if variants are sent with `POST /predict?track=false`, so they do not enter drift monitoring.
 Only the real customer does.
+
+### Drift simulator
+
+Shows what the drift detector would say if the customer base changed in a specific way.
+
+1. Start from the 200-customer sample or an uploaded file.
+2. Pick the features to shift, or a preset (price increase, newer customers, more
+   month-to-month, fiber migration, more electronic checks, more senior citizens):
+   - **numbers** (tenure, monthly/total charges): change by a % and/or add a constant;
+   - **categories**: choose a target value and the share of the *other* customers moved to it.
+3. **Run simulation**: both batches go to `POST /monitoring/drift/check`, and are scored with
+   `track=false`, so nothing enters live monitoring. The page shows the status before → after,
+   whether each chosen feature was detected, **side effects** (features that moved because of
+   the shift, such as Total Charges after a price change, or add-on services after moving
+   customers to "No internet service"), and the churn-probability distribution before and after.
+4. Optionally **send the shifted batch to the API** as real traffic, to see it on the Drift
+   monitoring page and in Grafana.
+
+Shifted records stay valid API requests: values are clipped at 0, tenure stays an integer,
+service fields follow Phone/Internet service, and Total Charges can be kept consistent with
+tenure × monthly charges. The shift logic is in `lib/simulate.py`.
 
 ### Batch files
 
@@ -82,6 +104,7 @@ Only the real customer does.
 | `lib/client.py` | `ChurnApiClient` (health, predict, chunked batch, drift) and error messages |
 | `lib/schema.py` | Field definitions, column matching, validation, service dependencies |
 | `lib/insights.py` | Risk bands, retention levers, campaign economics, recall/precision, ROC-AUC, PR-AUC |
+| `lib/simulate.py` | Numeric and categorical shifts for the drift simulator |
 
 `lib/` does not import Streamlit, so it is unit-tested in CI (`tests/test_portal.py`); ROC-AUC and
 PR-AUC are checked against scikit-learn.
