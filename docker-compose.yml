@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   eda:
     build: .
@@ -8,4 +6,6 @@ services:
       - "8888:8888"
     volumes:
       - .:/app
+      # Kaggle API credentials (kaggle.json) for `make data`
+      - ~/.kaggle:/root/.kaggle:ro
     command: sleep infinity

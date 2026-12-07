@@ -27,6 +27,15 @@ dev = [
     "nbstripout"
 ]
 
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# No importable package yet; stops setuptools from treating data/, models/,
+# notebooks/ and reports/ as packages. List the package here once it exists.
+packages = []
+
 [tool.ruff]
 line-length = 88
 
