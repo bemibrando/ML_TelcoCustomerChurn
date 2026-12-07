@@ -1,8 +1,14 @@
-.PHONY: env data lint format test experiment setup train inference api mlflow notebook \
+.PHONY: env data lint format test ci experiment setup train inference api mlflow notebook \
         compose-build compose-up compose-experiment compose-setup compose-optuna compose-train compose-down compose-monitoring compose-full
 
 env:
 	uv sync --extra dev
+
+# Same checks as the GitHub Actions workflow.
+ci:
+	uv sync --locked --extra dev
+	uv run ruff check .
+	uv run pytest
 
 data:
 	uv run python -m src.data.make_dataset

@@ -12,7 +12,10 @@ import pandas as pd
 from sklearn.model_selection import cross_validate
 
 from src.experimentation.build_pipeline import build_pipeline
-from src.utils.exp import build_mlp_optuna_pipeline, build_xgb_optuna_pipeline
+from src.utils.exp import (  # noqa: F401  re-exported for notebooks
+    build_mlp_optuna_pipeline,
+    build_xgb_optuna_pipeline,
+)
 
 if TYPE_CHECKING:
     import optuna

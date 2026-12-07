@@ -1,0 +1,19 @@
+# Keep the build context small and free of local state.
+.git
+.github
+.claude
+.devcontainer
+.venv
+.pytest_cache
+.ruff_cache
+**/__pycache__
+*.egg-info
+mlruns
+mlflow.db
+*.db
+data
+notebooks
+reports
+docs
+tests
+scripts

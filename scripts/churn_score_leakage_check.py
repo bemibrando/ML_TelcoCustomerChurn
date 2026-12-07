@@ -7,6 +7,7 @@ Runs 5-fold CV on the training split and a holdout evaluation for:
 
 Usage: uv run python scripts/churn_score_leakage_check.py
 """
+# ruff: noqa: E402
 import copy
 import json
 import os
@@ -23,7 +24,8 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import cross_validate
 
-ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
 from src.experimentation.build_pipeline import build_pipeline
 from src.experimentation.prep_data import prep_data
@@ -38,12 +40,14 @@ def holdout(pipe, X, y):
     p = pipe.predict_proba(X)[:, 1]
     out = {"pr_auc": average_precision_score(y, p), "roc_auc": roc_auc_score(y, p)}
     for t in (0.35, 0.5):
-        out[f"recall@{t}"] = recall_score(y, p >= t); out[f"precision@{t}"] = precision_score(y, p >= t, zero_division=0)
+        out[f"recall@{t}"] = recall_score(y, p >= t)
+        out[f"precision@{t}"] = precision_score(y, p >= t, zero_division=0)
     return out
 
 results = {}
 for drop in (False, True):
-    cfg = copy.deepcopy(base); cfg["features"]["engineering"]["drop_churn_score"] = drop
+    cfg = copy.deepcopy(base)
+    cfg["features"]["engineering"]["drop_churn_score"] = drop
     name = "without_churn_score" if drop else "with_churn_score"
     pipe = build_pipeline(cfg)
     cv = cross_validate(clone(pipe), Xtr, ytr, cv=build_cv(cfg), scoring=cfg["cv"]["scoring"], n_jobs=1)

@@ -1,5 +1,7 @@
 # Telco Customer Churn
 
+[![CI/CD](https://github.com/bemibrando/ML_TelcoCustomerChurn/actions/workflows/ci.yml/badge.svg)](https://github.com/bemibrando/ML_TelcoCustomerChurn/actions/workflows/ci.yml)
+
 End-to-end machine learning pipeline to predict customer churn at a telecom operator.
 
 The project covers EDA, feature engineering, model experimentation (Logistic Regression, XGBoost
@@ -27,12 +29,12 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 [notebook 03](notebooks/03_mvp_model.ipynb)):
 
 - The production candidate is an **MLP tuned with Optuna** (44 selected features, `tanh`,
-  hidden size 54), with a mean CV PR-AUC of 0.94 and ROC-AUC of 0.98.
-- **Caveat:** that 0.94 depends on `Churn Score` (another model's output), which the API does not
-  receive. Without it the same MLP reaches a PR-AUC of ~0.68. See the
-  [roadmap issues](docs/ROADMAP.md#after-the-tech-challenge-port) before trusting the served model.
+  hidden size 40), with a mean CV PR-AUC of 0.69 and ROC-AUC of 0.86 (holdout: 0.68 / 0.86).
+- `Churn Score` (IBM's own model output) is **excluded**: it raised PR-AUC to 0.94 but is not
+  available at prediction time. See [model card](docs/model_card.md) v2.0.
 - The decision threshold is chosen by **campaign ROI** (cost per contact × retention rate), not
-  fixed at 0.5. The current production threshold is **0.35**.
+  fixed at 0.5. The current production threshold is **0.21**: it reaches 96% of churners while
+  contacting ~62% of customers, for an ROI of about 1.27.
 - Known limitation: lower recall for customers **with dependents**; see the fairness section of
   the [model card](docs/model_card.md).
 
@@ -88,6 +90,7 @@ From the experiments ([notebook 02](notebooks/02_experimentation.ipynb),
 | `make notebook` | Start JupyterLab |
 | `make lint` / `make format` | Ruff / Ruff + Black |
 | `make test` | Run the test suite |
+| `make ci` | Run the same checks as CI (locked install, lint, tests) |
 | `make compose-full` | MLflow + API + Prometheus + Grafana in Docker |
 | `make compose-down` | Stop the Docker stack |
 
@@ -165,7 +168,8 @@ predictions configured in `config.yaml`.
 | `GET` | `/metrics` | Prometheus metrics |
 
 Every request is validated by Pydantic v2 (HTTP **422** on error). Numeric fields
-(`Tenure Months`, `Monthly Charges`, `Total Charges`, `CLTV`) must be `>= 0`, and categorical
+(`Tenure Months`, `Monthly Charges`, `Total Charges`) must be `>= 0`; `CLTV` is optional
+(economic metadata, not a model input), and categorical
 fields only accept the values in the IBM Telco dataset. This matters because the model was
 trained with one-hot encoding of these exact categories: an unknown value would silently become
 an all-zero column and corrupt the prediction.
@@ -189,9 +193,9 @@ curl -X POST http://localhost:8000/predict \
 ```json
 {
   "model": "MLP Optuna",
-  "threshold": 0.35,
+  "threshold": 0.21,
   "n_records": 1,
-  "predictions": [{ "churn_probability": 0.8234, "churn_label": 1 }]
+  "predictions": [{ "churn_probability": 0.8861, "churn_label": 1 }]
 }
 ```
 
@@ -219,6 +223,26 @@ The suite covers the API (endpoints, validation), the feature transformers and e
 experimentation runners, Optuna and MLflow helpers, threshold optimisation, production-model
 loading and materialization, and the statistics helpers. `tests/test_schema.py` validates the
 interim dataset with Pandera, so it needs `make data` first.
+
+---
+
+## CI/CD
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+
+| Job | What it does |
+|---|---|
+| **Lint** | `uv sync --locked`, then `ruff check` |
+| **Tests** | `pytest` (the data-contract tests skip themselves when `data/interim` is absent) |
+| **Docker image** | Builds the image, checks the app imports and the CLIs start; on `main`, pushes it to `ghcr.io/bemibrando/ml_telcocustomerchurn` tagged `sha-<commit>` and `latest` |
+
+Dependencies are pinned in `uv.lock`; on Linux `torch` comes from the CPU-only index, which keeps
+CI and the image small. After changing dependencies in `pyproject.toml`, run `uv lock` and commit
+the lock file. To require green checks before merging, enable branch protection on `main` in the
+GitHub repository settings.
+
+The published image contains no model: mount `models/` (as `docker-compose.yml` does) or train
+inside the stack.
 
 ---
 

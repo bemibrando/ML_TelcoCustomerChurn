@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
 import pandera.pandas as pa
+import pytest
 from pandera.pandas import Column, DataFrameSchema
 
 _INTERIM_SCHEMA = DataFrameSchema(
@@ -22,11 +23,22 @@ _INTERIM_SCHEMA = DataFrameSchema(
 )
 
 
+_INTERIM_PATH = Path(__file__).resolve().parents[1] / "data" / "interim" / "telecom_clean.csv"
+
+# The raw data is not versioned in git (no DVC yet), so CI has no interim file.
+requires_interim = pytest.mark.skipif(
+    not _INTERIM_PATH.exists(),
+    reason="data/interim/telecom_clean.csv not found; run `make data` first",
+)
+
+
+@requires_interim
 def test_interim_schema():
-    df = pd.read_csv("data/interim/telecom_clean.csv")
+    df = pd.read_csv(_INTERIM_PATH)
     _INTERIM_SCHEMA.validate(df)
 
 
-def test_sem_nulos_interim():
-    df = pd.read_csv("data/interim/telecom_clean.csv")
+@requires_interim
+def test_no_nulls_interim():
+    df = pd.read_csv(_INTERIM_PATH)
     assert df.isnull().sum().sum() == 0, "Interim data contains nulls"

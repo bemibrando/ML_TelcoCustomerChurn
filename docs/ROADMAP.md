@@ -14,8 +14,8 @@ each phase. Update the checkboxes as work progresses.
 | 5  | EDA                                | ✅     | `notebooks/01_exploratory_data_analysis.ipynb`, `docs/EDA.md` |
 | 6  | Feature Engineering                | ✅     | `src/features/`                                   |
 | 7  | Experimentation                    | ✅     | `notebooks/02_experimentation.ipynb`, `src/experimentation/`, MLflow |
-| 8  | Model Selection                    | 🟡     | `notebooks/03_mvp_model.ipynb`, `docs/model_card.md` (leakage check pending) |
-| 9  | CI/CD                              | 🟡     | pre-commit, Dockerfile; `.github/workflows/` missing |
+| 8  | Model Selection                    | 🟡     | `notebooks/03_mvp_model.ipynb`, `docs/model_card.md` (v2.0, no `Churn Score`) |
+| 9  | CI/CD                              | 🟡     | `.github/workflows/ci.yml` (lint, tests, image to GHCR); no model check or deploy |
 | 10 | Model Registry                     | 🟡     | MLflow runs + `run_id` in config; no registry aliases |
 | 11 | Deploy                             | 🟡     | FastAPI + Docker Compose; no cloud target         |
 | 12 | Monitoring                         | 🟡     | Prometheus + Grafana + alerts; no data/model drift |
@@ -204,7 +204,7 @@ Suggested in the EDA (section 19), not built yet:
 
 ---
 
-## 9. CI/CD ⬜
+## 9. CI/CD 🟡
 
 **Goal:** every change is linted, tested and (on main) built and shipped automatically.
 
@@ -212,10 +212,13 @@ Suggested in the EDA (section 19), not built yet:
 - [ ] Split into a slim API image and a dev image (the single image installs everything)
 - [x] Rename the package in `pyproject.toml` (`project-eda` → `telco-churn`) and use a `src/` layout
 - [x] Pre-commit hooks: `ruff`, `black`, `isort` (`.pre-commit-config.yaml`; add `nbstripout`)
-- [ ] GitHub Actions — **CI** on every PR: install, lint, `pytest`, data-contract tests
+- [x] GitHub Actions — **CI** on every PR: locked install, lint, `pytest` (`.github/workflows/ci.yml`).
+  The data-contract tests skip in CI until the data is versioned (phase 4, DVC)
 - [ ] Add a small model check to CI: train on a sample, fail if AUC drops below a floor
-- [ ] GitHub Actions — **CD** on merge to main: build and push the API Docker image, deploy
-- [ ] Pin dependency versions (lock file) for reproducible builds
+- [x] GitHub Actions — **CD** on merge to main: build, smoke-test and push the image to GHCR
+- [ ] Deploy the published image to a target environment (phase 11)
+- [ ] Branch protection on `main`: require the `Lint`, `Tests` and `Docker image` checks (GitHub settings)
+- [x] Pin dependency versions (`uv.lock`; CPU-only `torch` on Linux) for reproducible builds
 
 **Done when:** a PR cannot be merged with failing lint/tests, and main builds a deployable image.
 
@@ -291,33 +294,19 @@ Suggested in the EDA (section 19), not built yet:
 
 ### After the Tech Challenge port
 
-1. **`Churn Score` drives the production candidate — and the API never sends it.** Checked on
-   2026-12-06 with `scripts/churn_score_leakage_check.py` (same hyperparameters from
-   `config/best_mlp_params.yaml`, 5-fold CV on the training split, then the 30% holdout):
-
-   | Variant | CV PR-AUC | CV ROC-AUC | Holdout PR-AUC | Holdout recall @0.35 | Holdout precision @0.35 |
-   |---|---|---|---|---|---|
-   | With `Churn Score` (current config) | 0.939 ± 0.012 | 0.976 | 0.940 | 0.954 | 0.723 |
-   | Same model, `Churn Score` missing (as served by the API) | — | — | 0.680 | **0.000** | — |
-   | Retrained with `drop_churn_score: true` | 0.684 ± 0.015 | 0.861 | 0.677 | 0.882 | 0.475 |
-
-   - About 0.26 of the 0.94 PR-AUC comes from `Churn Score`, the output of IBM's own model.
-     Without it the tuned MLP is at baseline level (~0.68).
-   - **Serving bug:** the API schema has no `Churn Score` field, so `FeatureEngineerTransformer`
-     fills it with 0. With 0, the current model scores every customer below the 0.35 threshold:
-     the API flags **no one** as churn. The README response example is illustrative, not real
-     output.
-   - **To fix:** decide whether `Churn Score` exists at prediction time in the real business
-     process. If not (the likely case), set `drop_churn_score: false → true` in the Optuna configs,
-     re-run `make setup` so Optuna re-tunes for the new feature set, recompute the ROI threshold,
-     and update the model card and README numbers. Also make the transformer fail instead of
-     silently filling 0 when a feature the model was trained on is missing.
-2. **API schema vs. model inputs.** The API requires `CLTV` (used only as economic metadata in
-   training) and has no `Churn Score` field (see 1). Align `config.yaml` `required_columns`, the
-   Pydantic schema and the training features.
-3. **No CI workflow yet.** Tests (118) and lint run locally (`make test`, `make lint`); add
-   GitHub Actions (phase 9). `ruff` with the default rules is clean; the extended rule set still
-   reports style issues inherited from the original code.
+1. ~~**`Churn Score` drove the production candidate, and the API never sent it.**~~ Fixed
+   on 2026-12-06. `scripts/churn_score_leakage_check.py` showed the tuned MLP fell from a CV
+   PR-AUC of 0.94 to 0.68 without it, and that the served model (with `Churn Score` filled as 0)
+   flagged no one. The Optuna configs now set `drop_churn_score: true`; the MLP was re-tuned
+   (CV PR-AUC 0.686, holdout 0.680), the ROI threshold re-optimised (0.21), and
+   `FeatureEngineerTransformer` raises instead of filling a missing kept column with 0. The XGBoost
+   and Logistic Regression Optuna studies have not been re-run yet, and notebook 03 still shows
+   the v1.1 analysis.
+2. ~~**API schema vs. model inputs.**~~ Fixed: `CLTV` is optional in the API (metadata only) and
+   `Churn Score` was removed from the production column lists.
+3. ~~**No CI workflow yet.**~~ Added `.github/workflows/ci.yml`. `ruff` is pinned to the classic
+   rules (`E4`, `E7`, `E9`, `F`); newer ruff defaults would report ~100 style issues (import
+   order, typing syntax) inherited from the original code, which can be cleaned up later.
 4. **Model-card run IDs** come from the original environment; regenerate them with `make setup`.
 
 ### Before the port
@@ -331,7 +320,7 @@ Fix these before or during phases 4–8:
    too optimistic. Split first; balance (or weight) only the training data.
 3. **Undersampling throws data away** — with ~7k rows, prefer class weights / cost-sensitive loss
    (matches the canvas plan) and compare.
-4. **`Churn Score` and `CLTV`** — flagged in the EDA as possible leakage; confirm before use.
+4. ~~**`Churn Score` and `CLTV`**~~ — resolved: `Churn Score` is excluded (see issue 1 above), `CLTV` is metadata only.
 5. ~~**Dockerfile `CMD`**~~ — fixed: the Dockerfile now uses `entrypoint.sh` with
    `api`/`train`/`jupyter`/`dev`/... modes.
 6. **Notebook outputs are cleared** — not yet confirmed that it runs end to end.
