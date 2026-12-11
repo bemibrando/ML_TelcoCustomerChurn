@@ -1,24 +1,24 @@
 {
   "business_drivers": {
-    "problema": "The telecom operator has a high monthly churn rate, negatively impacting recurring revenue (MRR) and increasing customer acquisition cost (CAC).",
+    "problem": "The telecom operator has a high monthly churn rate, negatively impacting recurring revenue (MRR) and increasing customer acquisition cost (CAC).",
     "stakeholders": [
       "Executive Board (goal setting and ROI)",
       "Marketing/CRM (execution of retention campaigns)",
       "Customer Success (direct intervention with at-risk customers)",
       "Data Team (model development, validation and maintenance)"
     ],
-    "metricas": {
-      "kpi_principal": "Churn Rate",
-      "impacto_financeiro": "LTV (Lifetime Value)",
-      "eficiencia": "Intervention Conversion Rate",
+    "metrics": {
+      "main_kpi": "Churn Rate",
+      "financial_impact": "LTV (Lifetime Value)",
+      "efficiency": "Intervention Conversion Rate",
       "roi": "Cost of Churn Avoided"
     }
   },
   "acceptable_accuracy_tradeoffs": {
-    "falsos_negativos": "High risk: churning customers not identified by the model, resulting in direct loss of future revenue.",
-    "falsos_positivos": "Medium risk: non-churning customers treated as at-risk, generating unnecessary actions and increased costs.",
-    "decisao": "Prioritize high recall for the churn class.",
-    "metricas_tecnicas": [
+    "false_negatives": "High risk: churning customers not identified by the model, resulting in direct loss of future revenue.",
+    "false_positives": "Medium risk: non-churning customers treated as at-risk, generating unnecessary actions and increased costs.",
+    "decision": "Prioritize high recall for the churn class.",
+    "technical_metrics": [
       "AUC-ROC (separability)",
       "PR-AUC (imbalance)",
       "Recall (primary business metric)",
@@ -26,43 +26,43 @@
     ]
   },
   "data": {
-    "tipo": "Structured tabular data with demographic, contracted-services, behavioral and financial variables.",
-    "tamanho": "Dataset with >= 5,000 records and >= 10 variables (scalable to millions in production).",
-    "velocidade": "Near real-time inference via API, integrated with CRM systems."
+    "type": "Structured tabular data with demographic, contracted-services, behavioral and financial variables.",
+    "size": "Dataset with >= 5,000 records and >= 10 variables (scalable to millions in production).",
+    "velocity": "Near real-time inference via API, integrated with CRM systems."
   },
   "infrastructure": {
-    "desenvolvimento": "Versioned environment with dependency management, experimentation and automated testing.",
-    "rastreamento": "Use of MLflow for experiment, metrics and artifact tracking.",
-    "producao": "Containerized pipeline with Docker, model exposed via REST API for inference."
+    "development": "Versioned environment with dependency management, experimentation and automated testing.",
+    "tracking": "Use of MLflow for experiment, metrics and artifact tracking.",
+    "production": "Containerized pipeline with Docker, model exposed via REST API for inference."
   },
   "goal": {
-    "objetivo_ciencia_dados": "Develop a churn classification model optimized to reach recall > 70%, precision > 60% and AUC > 80%.",
-    "objetivo_tecnico": "Implement a reproducible end-to-end pipeline with versioning, validation and continuous monitoring of metrics (recall, precision, AUC) in production.",
-    "objetivo_negocio": [
+    "data_science_objective": "Develop a churn classification model optimized to reach recall > 70%, precision > 60% and AUC > 80%.",
+    "technical_objective": "Implement a reproducible end-to-end pipeline with versioning, validation and continuous monitoring of metrics (recall, precision, AUC) in production.",
+    "business_objective": [
       "Reduce churn by 10% next semester",
       "Generate incremental revenue uplift (~US$ 14,000/month)"
     ],
-    "objetivo_cd_avancado": "Apply cost-sensitive learning and threshold tuning to optimize the recall/precision trade-off, ensuring AUC > 80%."
+    "advanced_ds_objective": "Apply cost-sensitive learning and threshold tuning to optimize the recall/precision trade-off, ensuring AUC > 80%."
   },
   "model_type": {
-    "principal": "Multilayer Perceptron (MLP) neural network with PyTorch",
+    "main": "Multilayer Perceptron (MLP) neural network with PyTorch",
     "baselines": [
       "DummyClassifier",
       "Logistic Regression"
     ]
   },
   "intervention": {
-    "acao": "Predictions feed the CRM to trigger retention strategies for high-risk customers.",
-    "estrategias": [
+    "action": "Predictions feed the CRM to trigger retention strategies for high-risk customers.",
+    "strategies": [
       "Personalized offers",
       "Proactive outreach",
       "Priority support"
     ],
-    "criterio_ativacao": "Risk threshold (e.g., churn > 0.7)"
+    "activation_criterion": "Risk threshold (e.g., churn > 0.7)"
   },
   "upstream": {
-    "fonte": "Telco Customer Churn dataset (IBM)",
-    "processamento": [
+    "source": "Telco Customer Churn dataset (IBM)",
+    "processing": [
       "Data cleaning",
       "Feature engineering",
       "Categorical variable encoding",
@@ -71,11 +71,11 @@
     ]
   },
   "downstream": {
-    "entrega": "Model served via REST API (FastAPI) returning churn probability and classification.",
-    "monitoramento": {
-      "descricao": "Continuous monitoring with metrics and alerts",
-      "objetivo": "Detect degradation and trigger retraining",
-      "escopo": [
+    "delivery": "Model served via REST API (FastAPI) returning churn probability and classification.",
+    "monitoring": {
+      "description": "Continuous monitoring with metrics and alerts",
+      "objective": "Detect degradation and trigger retraining",
+      "scope": [
         "Performance (AUC, Recall)",
         "Data drift",
         "Concept drift"
@@ -86,12 +86,12 @@
   "team": [
     "Bianca Emi — ML Engineer"
   ],
-  "premissas": [
+  "assumptions": [
     "Past behavior is predictive of future churn",
     "Available data adequately represents customers",
     "Retention actions influence customer decisions"
   ],
-  "perguntas_negocio": [
+  "business_questions": [
     "What is the current churn rate?",
     "How much does losing a customer cost?",
     "How many customers can we reach per month?",

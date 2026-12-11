@@ -1,0 +1,6 @@
+# Used instead of the root .dockerignore when building portal/Dockerfile (BuildKit).
+# The portal image only needs the portal code and the Streamlit theme.
+*
+!portal/
+!.streamlit/
+**/__pycache__

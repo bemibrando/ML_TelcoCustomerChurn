@@ -1,11 +1,182 @@
 services:
-  eda:
+
+  # Development container (VS Code dev container / Jupyter). Not started by `make compose-*`.
+  dev:
     build: .
-    container_name: telco-customer
+    command: dev
     ports:
       - "8888:8888"
     volumes:
       - .:/app
-      # Kaggle API credentials (kaggle.json) for `make data`
+      # Kaggle API credentials (kaggle.json) for `make data`, read-only
       - ~/.kaggle:/root/.kaggle:ro
-    command: sleep infinity
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    networks:
+      - mle-network
+
+  mlflow:
+    build: .
+    command: mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    networks:
+      - mle-network
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import socket; s=socket.socket(); s.connect(('localhost', 5000)); s.close()"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  experiment:
+    build: .
+    command: experiment
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    networks:
+      - mle-network
+
+  setup:
+    build: .
+    command: setup
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    networks:
+      - mle-network
+
+  optuna:
+    build: .
+    command: optuna
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    networks:
+      - mle-network
+
+  train:
+    build: .
+    command: train
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./config:/app/config
+    networks:
+      - mle-network
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+  api:
+    build: .
+    command: api
+    ports:
+      - "8000:8000"
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      API_ADMIN_TOKEN: ${API_ADMIN_TOKEN:-}
+    volumes:
+      - ./models:/app/models
+    networks:
+      - mle-network
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  portal:
+    build:
+      context: .
+      dockerfile: portal/Dockerfile
+    ports:
+      - "8501:8501"
+    environment:
+      PORTAL_API_BASE_URL: http://api:8000
+      PORTAL_API_PUBLIC_URL: http://localhost:8000
+      PORTAL_GRAFANA_URL: http://localhost:3000
+      PORTAL_API_ADMIN_TOKEN: ${API_ADMIN_TOKEN:-}
+    networks:
+      - mle-network
+    depends_on:
+      api:
+        condition: service_healthy
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - mle-network
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    depends_on:
+      - api
+    restart: always
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "http://localhost:3000"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    networks:
+      - mle-network
+    depends_on:
+      prometheus:
+        condition: service_started
+    restart: always
+
+networks:
+  mle-network:
+    driver: bridge
+
+volumes:
+  mlflow_data:
+  prometheus_data:
+  grafana_data:

@@ -1,0 +1,186 @@
+# Prometheus alerting rules
+
+groups:
+  - name: churn-api-alerts
+    rules:
+      # Alert: API down
+      - alert: APIDown
+        expr: up{job="churn-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Churn API is down"
+          description: "The API has not responded for more than 1 minute"
+
+      # Alert: high error rate
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(churn_api_request_errors_total[5m]))
+          / sum(rate(churn_api_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: high
+        annotations:
+          summary: "Error rate above 5%"
+          description: "{{ $value | humanizePercentage }} of requests are failing"
+
+      # Alert: high latency
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(churn_api_request_latency_seconds_bucket[5m])) by (le)
+          ) > 1
+        for: 5m
+        labels:
+          severity: medium
+        annotations:
+          summary: "p95 latency above 1 second"
+          description: "Current latency: {{ $value | humanizeDuration }}"
+
+      # Alert: model not loaded
+      - alert: ModelNotLoaded
+        expr: churn_model_loaded == 0
+        for: 1m
+        labels:
+          severity: high
+        annotations:
+          summary: "ML model is not loaded"
+          description: "The API is running but the prediction model is missing"
+
+      # Alert: prediction errors
+      - alert: PredictionErrors
+        expr: rate(churn_prediction_errors_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: high
+        annotations:
+          summary: "Errors during churn predictions"
+          description: "Model {{ $labels.model }} is raising errors: {{ $labels.error_type }}"
+
+      # Alert: high prediction latency
+      - alert: HighPredictionLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(churn_prediction_latency_seconds_bucket[5m])) by (le, model)
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: medium
+        annotations:
+          summary: "p95 prediction latency above 500ms"
+          description: "Model {{ $labels.model }} latency is {{ $value | humanizeDuration }}"
+
+      # Alert: confidence too low or too high
+      - alert: LowPredictionConfidence
+        expr: churn_prediction_confidence < 0.3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Average prediction confidence is very low"
+          description: "Model {{ $labels.model }} average confidence is {{ $value | humanizePercentage }}"
+
+      # Alert: many predictions in a short period (possible usage spike)
+      - alert: HighPredictionVolume
+        expr: rate(churn_predictions_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High prediction volume"
+          description: "Model {{ $labels.model }} processing {{ $value | humanize }} predictions/second"
+
+      # Alert: API responding but model unavailable
+      - alert: APIHealthyButModelDown
+        expr: up{job="churn-api"} == 1 and churn_model_loaded == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API healthy but model not loaded"
+          description: "The API is up but the ML model is not available for predictions"
+
+      # Alert: model load time too long
+      - alert: SlowModelLoad
+        expr: churn_model_load_time_seconds > 30
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model loading is too slow"
+          description: "Model {{ $labels.model_name }} took {{ $value | humanizeDuration }} to load"
+
+  - name: churn-drift-alerts
+    rules:
+      # Alert: at least one input feature drifted (PSI >= 0.25 vs. the training reference)
+      - alert: FeatureDrift
+        expr: max(churn_feature_psi) >= 0.25 and on() churn_drift_status >= 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Input feature drift detected"
+          description: "Max feature PSI is {{ $value | printf \"%.2f\" }}. Check GET /monitoring/drift for the features involved."
+
+      # Alert: the distribution of predicted probabilities drifted
+      - alert: PredictionDrift
+        expr: churn_prediction_psi >= 0.25 and on() churn_drift_status >= 0
+        for: 15m
+        labels:
+          severity: high
+        annotations:
+          summary: "Prediction distribution drift"
+          description: "Prediction PSI is {{ $value | printf \"%.2f\" }}; the share of customers flagged as churn has likely changed."
+
+      # Alert: dataset drift, the retraining signal
+      - alert: DatasetDrift
+        expr: churn_dataset_drift == 1
+        for: 30m
+        labels:
+          severity: high
+        annotations:
+          summary: "Dataset drift: consider retraining"
+          description: "Many inputs or the predictions drifted from the training data. Run a batch drift report and evaluate retraining."
+
+  - name: infrastructure-alerts
+    rules:
+      # Alert: Prometheus restarted
+      - alert: PrometheusRestart
+        expr: time() - process_start_time_seconds{job="prometheus"} < 3600
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus restarted recently"
+          description: "Prometheus was restarted less than 1 hour ago"
+
+      # Alert: scrape targets unavailable
+      - alert: ScrapeTargetsDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Scrape target {{ $labels.job }} unavailable"
+          description: "Service {{ $labels.job }} is not responding to Prometheus"
+
+      # Alert: Grafana unavailable
+      - alert: GrafanaDown
+        expr: up{job="grafana"} == 0
+        for: 2m
+        labels:
+          severity: high
+        annotations:
+          summary: "Grafana unavailable"
+          description: "Grafana has not responded for more than 2 minutes"
+
+      # Alert: MLflow unavailable
+      - alert: MLflowDown
+        expr: up{job="mlflow"} == 0
+        for: 3m
+        labels:
+          severity: high
+        annotations:
+          summary: "MLflow unavailable"
+          description: "MLflow has not responded for more than 3 minutes"

@@ -379,7 +379,7 @@
     const g = document.getElementById('canvas-grid');
     const bd  = D.business_drivers;
     const aa  = D.acceptable_accuracy_tradeoffs;
-    const kpi = bd.metricas;
+    const kpi = bd.metrics;
     const gl  = D.goal;
     const mt  = D.model_type;
     const iv  = D.intervention;
@@ -393,16 +393,16 @@
     <div class="section area-bd">
       ${header('Business Drivers', 'blue')}
       <div class="section-body">
-        ${noteT('Business Problem', `<p>${bd.problema}</p>`, 'blue')}
+        ${noteT('Business Problem', `<p>${bd.problem}</p>`, 'blue')}
         ${noteT('Stakeholders', ul(bd.stakeholders))}
         ${noteT('Business Metrics', `
           <ul>
-            <li><b>KPI:</b> ${kpi.kpi_principal}</li>
-            <li><b>Financial:</b> ${kpi.impacto_financeiro}</li>
-            <li><b>Efficiency:</b> ${kpi.eficiencia}</li>
+            <li><b>KPI:</b> ${kpi.main_kpi}</li>
+            <li><b>Financial:</b> ${kpi.financial_impact}</li>
+            <li><b>Efficiency:</b> ${kpi.efficiency}</li>
             <li><b>ROI:</b> ${kpi.roi}</li>
           </ul>`, 'orange')}
-        ${noteT('Business Questions', ul(D.perguntas_negocio), 'green')}
+        ${noteT('Business Questions', ul(D.business_questions), 'green')}
       </div>
     </div>`;
 
@@ -411,11 +411,11 @@
     <div class="section area-aa">
       ${header('Acceptable Accuracy & Trade-offs', 'pink')}
       <div class="section-body">
-        ${noteT('Decision', `<p>${aa.decisao}</p>`, 'purple')}
-        ${noteT('False Negative — High Risk', `<p>${aa.falsos_negativos}</p>`, 'pink')}
-        ${noteT('False Positive — Medium Risk', `<p>${aa.falsos_positivos}</p>`, 'orange')}
-        ${noteT('Technical Metrics', ul(aa.metricas_tecnicas), 'blue')}
-        ${noteT('Assumptions', ul(D.premissas), 'green')}
+        ${noteT('Decision', `<p>${aa.decision}</p>`, 'purple')}
+        ${noteT('False Negative — High Risk', `<p>${aa.false_negatives}</p>`, 'pink')}
+        ${noteT('False Positive — Medium Risk', `<p>${aa.false_positives}</p>`, 'orange')}
+        ${noteT('Technical Metrics', ul(aa.technical_metrics), 'blue')}
+        ${noteT('Assumptions', ul(D.assumptions), 'green')}
       </div>
     </div>`;
 
@@ -424,9 +424,9 @@
     <div class="section area-data">
       ${header('Data Type / Speed / Size', 'green')}
       <div class="section-body">
-        ${noteT('Type', `<p>${dt.tipo}</p>`)}
-        ${noteT('Volume', `<p>${dt.tamanho}</p>`, 'green')}
-        ${noteT('Speed', `<p>${dt.velocidade}</p>`, 'blue')}
+        ${noteT('Type', `<p>${dt.type}</p>`)}
+        ${noteT('Volume', `<p>${dt.size}</p>`, 'green')}
+        ${noteT('Speed', `<p>${dt.velocity}</p>`, 'blue')}
       </div>
     </div>`;
 
@@ -435,9 +435,9 @@
     <div class="section area-infra">
       ${header('Infrastructure', 'gray')}
       <div class="section-body">
-        ${note(`<p>${inf.desenvolvimento}</p>`)}
-        ${note(`<p>${inf.rastreamento}</p>`, 'blue')}
-        ${note(`<p>${inf.producao}</p>`, 'purple')}
+        ${note(`<p>${inf.development}</p>`)}
+        ${note(`<p>${inf.tracking}</p>`, 'blue')}
+        ${note(`<p>${inf.production}</p>`, 'purple')}
       </div>
     </div>`;
 
@@ -446,10 +446,10 @@
     <div class="section area-goal">
       ${header('Goal', 'purple')}
       <div class="section-body">
-        ${noteT('Data Science', `<p>${gl.objetivo_ciencia_dados}</p>`, 'blue')}
-        ${noteT('Business', ul(gl.objetivo_negocio), 'green')}
-        ${noteT('Technical', `<p>${gl.objetivo_tecnico}</p>`)}
-        ${noteT('Advanced', `<p>${gl.objetivo_cd_avancado}</p>`, 'purple')}
+        ${noteT('Data Science', `<p>${gl.data_science_objective}</p>`, 'blue')}
+        ${noteT('Business', ul(gl.business_objective), 'green')}
+        ${noteT('Technical', `<p>${gl.technical_objective}</p>`)}
+        ${noteT('Advanced', `<p>${gl.advanced_ds_objective}</p>`, 'purple')}
       </div>
     </div>`;
 
@@ -465,7 +465,7 @@
     <div class="section area-model">
       ${header('Model Type', 'blue')}
       <div class="section-body">
-        ${noteT('Main Model', `<p>${mt.principal}</p>`, 'blue')}
+        ${noteT('Main Model', `<p>${mt.main}</p>`, 'blue')}
         ${noteT('Baselines', ul(mt.baselines))}
       </div>
     </div>`;
@@ -475,9 +475,9 @@
     <div class="section area-interv">
       ${header('Intervention', 'orange')}
       <div class="section-body">
-        ${noteT('Action', `<p>${iv.acao}</p>`)}
-        ${noteT('Strategies', ul(iv.estrategias), 'green')}
-        ${noteT('Activation Criterion', `<p>${iv.criterio_ativacao}</p>`, 'pink')}
+        ${noteT('Action', `<p>${iv.action}</p>`)}
+        ${noteT('Strategies', ul(iv.strategies), 'green')}
+        ${noteT('Activation Criterion', `<p>${iv.activation_criterion}</p>`, 'pink')}
       </div>
     </div>`;
 
@@ -486,8 +486,8 @@
     <div class="section area-upstream">
       ${header('Upstream', 'teal')}
       <div class="section-body row">
-        ${noteT('Data Source', `<p>${up.fonte}</p>`, 'blue')}
-        ${noteT('Preprocessing', ul(up.processamento))}
+        ${noteT('Data Source', `<p>${up.source}</p>`, 'blue')}
+        ${noteT('Preprocessing', ul(up.processing))}
       </div>
     </div>`;
 
@@ -499,8 +499,8 @@
     <div class="section area-downstream">
       ${header('Downstream', 'purple')}
       <div class="section-body row">
-        ${noteT('API Delivery', `<p>${ds.entrega}</p>`, 'blue')}
-        ${noteT('Monitoring', `<p>${ds.monitoramento.descricao}</p>${ul(ds.monitoramento.escopo)}`, 'green')}
+        ${noteT('API Delivery', `<p>${ds.delivery}</p>`, 'blue')}
+        ${noteT('Monitoring', `<p>${ds.monitoring.description}</p>${ul(ds.monitoring.scope)}`, 'green')}
         ${noteT('Retraining', `<p>${ds.retraining}</p>`, 'pink')}
       </div>
     </div>`;
